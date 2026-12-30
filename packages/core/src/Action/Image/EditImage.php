@@ -40,7 +40,11 @@ final class EditImage implements Action
 
     public function needs(): array
     {
-        return [[Permission::EditImage, $this->file]];
+        $needs = [[Permission::EditImage, $this->file]];
+
+        return $this->asCopy
+            ? [...$needs, [Permission::Copy, $this->file], [Permission::Copy, $this->file->parent()]]
+            : $needs;
     }
 
     public function run(Services $services): MediaFile

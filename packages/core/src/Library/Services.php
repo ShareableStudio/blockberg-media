@@ -159,7 +159,7 @@ final class Services
 
     public function isTaken(StoragePath $path): bool
     {
-        return $this->storage->info($path) !== null;
+        return $this->storage->isTaken($path);
     }
 
     public function dispatch(object $event): void

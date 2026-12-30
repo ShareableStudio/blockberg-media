@@ -118,7 +118,7 @@ final class SvgSanitizer
             if ($child instanceof \DOMElement) {
                 if ($child->namespaceURI !== self::SVG || !in_array($child->localName, self::ELEMENTS, true)) {
                     $element->removeChild($child);
-                } elseif ($child->localName === 'style' && !self::isSafeCss($child->textContent)) {
+                } elseif ($child->localName === 'style' && !self::isSafeStyle($child)) {
                     $element->removeChild($child);
                 } else {
                     self::cleanElement($child);
@@ -154,6 +154,12 @@ final class SvgSanitizer
 
         return $element->localName === 'image'
             && preg_match('#^\s*data:image/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]*$#i', $value) === 1;
+    }
+
+    /** Only text: an element in it splits a forbidden word for this check, and is skipped by the browser. */
+    private static function isSafeStyle(\DOMElement $style): bool
+    {
+        return $style->firstElementChild === null && self::isSafeCss($style->textContent);
     }
 
     /** CSS that loads nothing. A backslash could write a forbidden word in another way. */

@@ -53,6 +53,30 @@ abstract class ImageDriverCases extends MediaTestCase
         }
     }
 
+    public function testDoesNotSupportAvif(): void
+    {
+        self::assertFalse($this->driver()->supports('image/avif'));
+    }
+
+    public function testRefusesToReadOrWriteAvif(): void
+    {
+        if (!function_exists('imageavif')) {
+            self::markTestSkipped('GD without AVIF is needed to make the file.');
+        }
+        file_put_contents($this->base . '/in.avif', Images::avif());
+
+        try {
+            $this->driver()->edit($this->base . '/in.avif', 'image/avif', $this->base . '/out.png', 'image/png', new ImageEdit(rotate: 90));
+            self::fail('An AVIF file was read.');
+        } catch (ImageException) {
+            self::assertFileDoesNotExist($this->base . '/out.png');
+        }
+
+        file_put_contents($this->base . '/in.png', Images::png());
+        $this->expectException(ImageException::class);
+        $this->driver()->edit($this->base . '/in.png', 'image/png', $this->base . '/out.avif', 'image/avif', new ImageEdit(rotate: 90));
+    }
+
     public static function orientations(): iterable
     {
         yield 'upright' => [1, 'RG/BY', 80, 40];

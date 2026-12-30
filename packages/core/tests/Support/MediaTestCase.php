@@ -47,11 +47,21 @@ abstract class MediaTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->base = realpath(sys_get_temp_dir()) . '/bbm-test-' . bin2hex(random_bytes(6));
+        $parent = $this->parentFolder();
+        if (!is_dir($parent)) {
+            mkdir($parent, 0o755, true);
+        }
+        $this->base = realpath($parent) . '/bbm-test-' . bin2hex(random_bytes(6));
         mkdir($this->base . '/media', 0o755, true);
         mkdir($this->base . '/outside', 0o755, true);
         $this->root = $this->base . '/media';
         $this->outside = $this->base . '/outside';
+    }
+
+    /** Where the folder of a test is made: the temporary folder of the system, unless a test needs another disk. */
+    protected function parentFolder(): string
+    {
+        return sys_get_temp_dir();
     }
 
     protected function tearDown(): void
@@ -130,7 +140,10 @@ abstract class MediaTestCase extends TestCase
         file_put_contents($file, $content);
     }
 
-    /** Every file, folder and link below a folder, with a fingerprint of what it holds. */
+    /**
+     * Every file, folder and link below a folder, with a fingerprint of what it holds. The `.htaccess` the media
+     * folder gets on the first allowed request is left out: tests of "nothing was written" are about uploads.
+     */
     protected function snapshot(?string $folder = null): array
     {
         $folder ??= $this->base;
@@ -138,6 +151,9 @@ abstract class MediaTestCase extends TestCase
         $walk = function (string $directory) use (&$walk, &$found, $folder): void {
             foreach (array_diff(scandir($directory) ?: [], ['.', '..']) as $name) {
                 $path = $directory . '/' . $name;
+                if ($path === $this->root . '/.htaccess') {
+                    continue;
+                }
                 $key = substr($path, strlen($folder) + 1);
                 if (is_link($path)) {
                     $found[$key] = 'link:' . readlink($path);

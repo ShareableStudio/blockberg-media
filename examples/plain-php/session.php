@@ -20,9 +20,14 @@ function isSignedIn(): bool
 
 function signIn(string $password): bool
 {
+    // One guess a second for all visitors together: while one waits, the others are refused at once.
+    $lock = @fopen(sys_get_temp_dir() . '/blockberg-media-' . md5(__DIR__) . '.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return false;
+    }
+
     $expected = (require __DIR__ . '/config.php')['password'];
     if ($expected === '' || !hash_equals($expected, $password)) {
-        // Makes guessing slow.
         sleep(1);
 
         return false;

@@ -126,7 +126,7 @@ abstract class TestCase extends Testbench
 
     /**
      * Every file and folder under the media folder, with a checksum. The ".htaccess" that turns scripts off is
-     * left out: the library writes it as soon as it is created, also for a request it then refuses.
+     * left out: the library writes it for the first request that is allowed.
      *
      * @return list<string>
      */

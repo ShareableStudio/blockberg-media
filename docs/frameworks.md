@@ -83,6 +83,8 @@ composer require blockberg/media-yii3
   `permission` and `path`
 - The session middleware has to run before the route
 
+On nginx, add [the rule for the media folder](security.md#nginx) with its address, such as `/storage/media/`.
+
 ## A folder for each user
 
 In Laravel, bind `Blockberg\Media\Config` yourself:

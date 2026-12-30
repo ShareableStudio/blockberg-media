@@ -241,6 +241,37 @@ final class BrowseRoutesTest extends MediaTestCase
         self::assertSame([[], [], 0, 1], [$answer['files'], $answer['folders'], $answer['total'], $answer['pages']]);
     }
 
+    public static function pagesThatDoNotExist(): iterable
+    {
+        yield 'zero' => ['0'];
+        yield 'one more than the most' => ['1000001'];
+        yield 'ten million' => ['10000000'];
+        yield 'the largest integer' => [(string) PHP_INT_MAX];
+        yield 'beyond the largest integer' => ['9223372036854775808'];
+    }
+
+    #[DataProvider('pagesThatDoNotExist')]
+    public function testAPageNumberThatIsOutOfReachIsInvalidInput(string $page): void
+    {
+        $this->put('a.txt', 'x');
+        $this->useLibrary();
+
+        $response = $this->send(Requests::get('items', ['folder' => '', 'page' => $page]));
+
+        $this->assertError($response, 422, 'invalid_input');
+    }
+
+    public function testTheHighestPageIsStillAnswered(): void
+    {
+        $this->put('a.txt', 'x');
+        $this->useLibrary();
+
+        $answer = $this->items(['page' => '1000000', 'perPage' => '200']);
+
+        self::assertSame([], $this->names($answer));
+        self::assertSame(1000000, $answer['page']);
+    }
+
     public function testAllowsTwoHundredPerPage(): void
     {
         $this->useLibrary();

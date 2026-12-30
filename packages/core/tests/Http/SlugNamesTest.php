@@ -16,6 +16,7 @@ use Blockberg\Media\Access\CallbackAccess;
 use Blockberg\Media\Access\Permission;
 use Blockberg\Media\Action\Upload\UploadFromUrl;
 use Blockberg\Media\Library\ActionRunner;
+use Blockberg\Media\Library\Services;
 use Blockberg\Media\Security\UrlGuard;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\FakeFetcher;
@@ -310,7 +311,7 @@ final class SlugNamesTest extends MediaTestCase
     {
         $fetcher = new FakeFetcher([['status' => 200, 'body' => Images::png()]]);
         $services = $this->services(['allowUrl' => true, 'slugNames' => true], $fetcher, new UrlGuard(static fn (): array => ['93.184.216.34']));
-        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), $services);
+        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), static fn (): Services => $services);
 
         $file = $runner->run(new UploadFromUrl(StoragePath::root(), 'http://example.com/%E1%BA%A2nh%20%C4%90%E1%BA%B9p.PNG'));
 
@@ -323,7 +324,7 @@ final class SlugNamesTest extends MediaTestCase
         $this->put('anh-dep.png', Images::png());
         $fetcher = new FakeFetcher([['status' => 200, 'body' => Images::png(), 'name' => 'Ảnh Đẹp.png']]);
         $services = $this->services(['allowUrl' => true, 'slugNames' => true], $fetcher, new UrlGuard(static fn (): array => ['93.184.216.34']));
-        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), $services);
+        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), static fn (): Services => $services);
 
         $file = $runner->run(new UploadFromUrl(StoragePath::root(), 'http://example.com/download'));
 

@@ -16,12 +16,12 @@ use Blockberg\Media\Exception\ImageException;
 
 final class ImagickDriver implements ImageDriver
 {
+    /** Not AVIF, for the reason given in GdDriver. */
     private const FORMATS = [
         'image/jpeg' => 'JPEG',
         'image/png' => 'PNG',
         'image/gif' => 'GIF',
         'image/webp' => 'WEBP',
-        'image/avif' => 'AVIF',
     ];
 
     public static function isAvailable(): bool

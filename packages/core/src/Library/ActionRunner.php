@@ -23,9 +23,15 @@ use Blockberg\Media\Exception\AccessDeniedException;
  */
 final class ActionRunner
 {
+    private ?Services $services = null;
+
+    /**
+     * @param \Closure(): Services $makeServices called for the first action that is allowed, so a refused request
+     *                                           touches no file
+     */
     public function __construct(
         private readonly Access $access,
-        private readonly Services $services,
+        private readonly \Closure $makeServices,
     ) {
     }
 
@@ -47,6 +53,6 @@ final class ActionRunner
             }
         }
 
-        return $action->run($this->services);
+        return $action->run($this->services ??= ($this->makeServices)());
     }
 }

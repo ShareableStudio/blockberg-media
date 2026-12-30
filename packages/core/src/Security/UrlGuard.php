@@ -36,12 +36,20 @@ final class UrlGuard
     /** @var \Closure(string): list<string> */
     private readonly \Closure $resolve;
 
+    /** @var list<string> in the binary form, so every way to write an address is the same */
+    private readonly array $own;
+
     /**
      * @param (\Closure(string): list<string>)|null $resolve host name to addresses; null asks DNS
+     * @param list<string>|null $own the addresses of this server; null asks the system
      */
-    public function __construct(?\Closure $resolve = null)
+    public function __construct(?\Closure $resolve = null, ?array $own = null)
     {
         $this->resolve = $resolve ?? self::askDns(...);
+        $this->own = array_values(array_filter(array_map(
+            fn (string $ip): string => (string) @inet_pton($ip),
+            $own ?? self::ownAddresses(),
+        )));
     }
 
     /**
@@ -73,6 +81,10 @@ final class UrlGuard
             // One private address among them is enough to refuse: the next question could be answered with it.
             if (!self::isPublic($ip)) {
                 throw new UrlRefusedException('This address is not on the public internet.');
+            }
+            // A web server trusts a visitor from its own address, and shows its status page, for example.
+            if (in_array(inet_pton($ip), $this->own, true)) {
+                throw new UrlRefusedException('This is the address of this server itself.');
             }
         }
 
@@ -139,6 +151,21 @@ final class UrlGuard
         }
 
         return $rest === 0 || (ord($bytes[$whole]) >> (8 - $rest)) === (ord($network[$whole]) >> (8 - $rest));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function ownAddresses(): array
+    {
+        $addresses = [$_SERVER['SERVER_ADDR'] ?? ''];
+        foreach (function_exists('net_get_interfaces') ? @net_get_interfaces() ?: [] : [] as $interface) {
+            foreach ($interface['unicast'] ?? [] as $unicast) {
+                $addresses[] = $unicast['address'] ?? '';
+            }
+        }
+
+        return array_values(array_filter($addresses, is_string(...)));
     }
 
     /**

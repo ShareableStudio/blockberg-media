@@ -23,6 +23,7 @@ final class ServerFilesTest extends MediaTestCase
     public function testWritesAnHtaccessThatTurnsScriptsOffInTheMediaFolder(): void
     {
         $this->useLibrary();
+        $this->send(Requests::get('items', ['folder' => '']));
 
         $rules = (string) file_get_contents($this->root . '/.htaccess');
 
@@ -38,6 +39,7 @@ final class ServerFilesTest extends MediaTestCase
 
         new LocalStorage($this->root);
         $this->useLibrary();
+        $this->send(Requests::get('items', ['folder' => '']));
 
         self::assertSame("# mine\n", file_get_contents($this->root . '/.htaccess'));
     }

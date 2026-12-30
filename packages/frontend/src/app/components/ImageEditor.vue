@@ -155,7 +155,7 @@ async function save(asCopy: boolean): Promise<void> {
 		<div class="editor-bar is-top">
 			<strong>{{ file.name }}</strong>
 			<button type="button" class="button" @click="dialog?.close()">{{ t('cancel') }}</button>
-			<button type="button" class="button" :disabled="!isChanged || isSaving" @click="save(true)">{{ t('saveCopy') }}</button>
+			<button v-if="library.may('Copy')" type="button" class="button" :disabled="!isChanged || isSaving" @click="save(true)">{{ t('saveCopy') }}</button>
 			<button type="button" class="button is-main" :disabled="!isChanged || isSaving" @click="save(false)">{{ t('save') }}</button>
 		</div>
 		<div class="editor-stage">

@@ -90,6 +90,7 @@ final class AccessTest extends TestCase
         $this->allowEverything();
 
         $this->read('config')->assertUnauthorized();
+        self::assertFileDoesNotExist($this->media . '/.htaccess');
     }
 
     #[DefineEnvironment('withoutAuthMiddleware')]
@@ -101,6 +102,7 @@ final class AccessTest extends TestCase
 
         $response->assertForbidden();
         $response->assertJson(['error' => 'You are not allowed to do this.', 'code' => 'access_denied']);
+        self::assertFileDoesNotExist($this->media . '/.htaccess', 'A refused guest made the library write in the media folder.');
     }
 
     public function testAsksTheGateWithThePermissionAndThePath(): void

@@ -18,6 +18,7 @@ use Blockberg\Media\Exception\DisabledException;
 use Blockberg\Media\Exception\FileTypeException;
 use Blockberg\Media\Exception\UrlRefusedException;
 use Blockberg\Media\Library\ActionRunner;
+use Blockberg\Media\Library\Services;
 use Blockberg\Media\Security\UrlDownload;
 use Blockberg\Media\Security\UrlGuard;
 use Blockberg\Media\Storage\StoragePath;
@@ -66,7 +67,7 @@ final class UrlTest extends MediaTestCase
     {
         $fetcher = new FakeFetcher([['status' => 200, 'body' => Images::png()]]);
         $services = $this->services([], $fetcher, new UrlGuard($this->resolver()));
-        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), $services);
+        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), static fn (): Services => $services);
 
         try {
             $runner->run(new UploadFromUrl(StoragePath::root(), 'http://example.com/a.png'));
@@ -415,7 +416,7 @@ final class UrlTest extends MediaTestCase
     private function runUpload(FakeFetcher $fetcher, string $url, array $options = []): array
     {
         $services = $this->services($options + ['allowUrl' => true], $fetcher, new UrlGuard($this->resolver()));
-        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), $services);
+        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), static fn (): Services => $services);
 
         return (array) json_decode((string) json_encode($runner->run(new UploadFromUrl(StoragePath::root(), $url))), true);
     }

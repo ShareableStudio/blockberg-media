@@ -92,6 +92,57 @@ final class FileTypeTest extends MediaTestCase
         self::assertSame($mime, $this->decode($response)['mime']);
     }
 
+    private const NOT_ARCHIVE = "\x8f\x13\xa7\xc2\x04\x5e\x99\x01\xfe\x30\x77\xab\xcd\x12\x00\x6a\xd4\x58\x93\x21\xee\x07\x3b\xb0";
+
+    public static function officeNames(): iterable
+    {
+        yield 'docx' => ['report.docx'];
+        yield 'xlsx' => ['sheet.xlsx'];
+        yield 'pptx' => ['slides.pptx'];
+    }
+
+    private function skipUnlessFinfoCallsItData(string $content): void
+    {
+        if ((new \finfo(FILEINFO_MIME_TYPE))->buffer($content) !== 'application/octet-stream') {
+            self::markTestSkipped('This libmagic does not call these bytes application/octet-stream.');
+        }
+    }
+
+    #[DataProvider('officeNames')]
+    public function testRefusesAnOfficeFileThatFinfoCallsDataAndIsNotAZip(string $name): void
+    {
+        $this->skipUnlessFinfoCallsItData(self::NOT_ARCHIVE);
+        $this->useLibrary();
+        $before = $this->snapshot();
+
+        $response = $this->send(Requests::upload('', $name, self::NOT_ARCHIVE));
+
+        $this->assertError($response, 415, 'file_type');
+        self::assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('officeNames')]
+    public function testAcceptsAnOfficeFileThatFinfoCallsDataWhenItStartsAsAZip(string $name): void
+    {
+        $content = "PK\x03\x04" . self::NOT_ARCHIVE;
+        $this->skipUnlessFinfoCallsItData($content);
+        $this->useLibrary();
+
+        $response = $this->send(Requests::upload('', $name, $content));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame($content, file_get_contents($this->root . '/' . $name));
+    }
+
+    public function testRefusesAZipHeaderInTheMiddleOfAnOfficeFile(): void
+    {
+        $content = self::NOT_ARCHIVE . "PK\x03\x04" . self::NOT_ARCHIVE;
+        $this->skipUnlessFinfoCallsItData($content);
+        $this->useLibrary();
+
+        $this->assertError($this->send(Requests::upload('', 'late.docx', $content)), 415, 'file_type');
+    }
+
     public static function dangerousRenames(): iterable
     {
         yield 'to php' => ['cat.png', 'cat.php'];

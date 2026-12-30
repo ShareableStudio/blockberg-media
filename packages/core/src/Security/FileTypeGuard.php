@@ -143,6 +143,11 @@ final class FileTypeGuard
             throw new FileTypeException(sprintf('The content of the file is not that of a .%s file.', $name->extension()));
         }
 
+        // Some systems know Office files only as "data". They are all ZIP files.
+        if ($detected === 'application/octet-stream' && !str_starts_with($file->content(), "PK\x03\x04")) {
+            throw new FileTypeException(sprintf('The content of the file is not that of a .%s file.', $name->extension()));
+        }
+
         if ($type->isRaster()) {
             $this->checkPixels($type, $file);
         }

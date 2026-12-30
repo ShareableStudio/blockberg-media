@@ -28,6 +28,7 @@ use Blockberg\Media\Storage\StoredItem;
 final class ListItems implements Action
 {
     public const MAX_PER_PAGE = 200;
+    private const MAX_PAGE = 1_000_000;
 
     /**
      * @param list<string> $kinds `image`, `video`, `audio`, `document`, or MIME types; empty for all
@@ -44,7 +45,7 @@ final class ListItems implements Action
         if (!in_array($sort, ['name', 'modified', 'size'], true)) {
             throw new InvalidInputException('Sort by name, modified or size.');
         }
-        if ($page < 1 || $perPage < 1 || $perPage > self::MAX_PER_PAGE) {
+        if ($page < 1 || $page > self::MAX_PAGE || $perPage < 1 || $perPage > self::MAX_PER_PAGE) {
             throw new InvalidInputException('There is no such page.');
         }
     }

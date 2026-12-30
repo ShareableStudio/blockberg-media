@@ -24,7 +24,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `allowUrl` | `false` | Allow uploading from a web address. Needs the PHP extension curl |
 | `slugNames` | `false` | Write new names for clean addresses, see below |
 | `maxBytes` | 20 MB | Largest file. PHP's `upload_max_filesize` and `post_max_size` also apply |
-| `maxPixels` | 40 million | Largest picture, width × height |
+| `maxPixels` | 40 million | Largest picture, width × height. For AVIF this is only what the file says |
 | `dataFolder` | `.blockberg` in `folder` | Where thumbnails, alt texts and captions are kept |
 | `storage` | files on this server | Your own `Storage` |
 | `details` | JSON files | Your own `DetailsStore`, for example in a database |
@@ -48,6 +48,19 @@ access: fn (Permission $permission, StoragePath $path): bool => match ($permissi
     default => ($_SESSION['role'] ?? '') === 'editor',
 },
 ```
+
+The function gets the exact path, not the folders above it. To close a folder with everything in it, use `isWithin()`:
+
+```php
+access: fn (Permission $permission, StoragePath $path): bool =>
+    isset($_SESSION['user_id']) && !$path->isWithin(StoragePath::from('private')),
+```
+
+An action on a folder takes everything in it along, without asking for each file: see
+[security](security.md#know-this).
+
+`isset($_SESSION['user_id'])` alone lets everybody who is signed in delete files too. If anyone can register on your
+site, check a role, or give each user a folder.
 
 The permissions are `View`, `Upload`, `CreateFolder`, `Rename`, `Move`, `Copy`, `Delete`, `EditImage` and
 `EditDetails`. Instead of a function you can give an object that implements `Access`.

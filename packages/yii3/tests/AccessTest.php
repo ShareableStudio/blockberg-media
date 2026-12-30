@@ -95,6 +95,7 @@ final class AccessTest extends TestCase
         self::assertSame(403, $response->getStatusCode());
         self::assertSame(['error' => 'You are not allowed to do this.', 'code' => 'access_denied'], YiiApp::json($response));
         self::assertNull($app->access->asked[0]['user']);
+        self::assertFileDoesNotExist($app->media() . '/.htaccess', 'A refused guest made the library write in the media folder.');
     }
 
     public function testRefusesAGuestAfterSigningOut(): void

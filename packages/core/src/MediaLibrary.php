@@ -63,7 +63,7 @@ final class MediaLibrary implements RequestHandlerInterface
         $this->slugNames = $config->slugNames;
         $this->assets = new Assets(dirname(__DIR__) . '/dist');
         $this->page = new AppPage($this->assets, $config->url);
-        $this->runner = new ActionRunner($config->access, self::services($config));
+        $this->runner = new ActionRunner($config->access, static fn (): Services => self::services($config));
     }
 
     /** The token every POST has to send, in the header `X-CSRF-Token` or the field `_token`. */

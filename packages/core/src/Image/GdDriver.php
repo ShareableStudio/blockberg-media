@@ -25,6 +25,7 @@ final class GdDriver implements ImageDriver
         return extension_loaded('gd');
     }
 
+    /** Not AVIF: its header can name another size than the one that is decoded, so the size can't be limited. */
     public function supports(string $mime): bool
     {
         $format = match ($mime) {
@@ -32,7 +33,6 @@ final class GdDriver implements ImageDriver
             'image/png' => IMG_PNG,
             'image/gif' => IMG_GIF,
             'image/webp' => IMG_WEBP,
-            'image/avif' => IMG_AVIF,
             default => 0,
         };
 
@@ -59,7 +59,6 @@ final class GdDriver implements ImageDriver
             'image/png' => imagepng($image, $target),
             'image/gif' => imagegif($image, $target),
             'image/webp' => imagewebp($image, $target, 82),
-            'image/avif' => imageavif($image, $target, 60),
             default => false,
         };
 
@@ -83,7 +82,6 @@ final class GdDriver implements ImageDriver
             'image/png' => @imagecreatefrompng($file),
             'image/gif' => @imagecreatefromgif($file),
             'image/webp' => @imagecreatefromwebp($file),
-            'image/avif' => @imagecreatefromavif($file),
             default => false,
         };
         if ($image === false) {

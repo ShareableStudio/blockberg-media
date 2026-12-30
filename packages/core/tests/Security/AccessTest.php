@@ -17,6 +17,7 @@ use Blockberg\Media\Http\Input;
 use Blockberg\Media\Http\Router;
 use Blockberg\Media\Library\Action;
 use Blockberg\Media\Library\ActionRunner;
+use Blockberg\Media\Library\Services;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
@@ -140,7 +141,7 @@ final class AccessTest extends MediaTestCase
                 return null;
             }
         };
-        $runner = new ActionRunner(new \Blockberg\Media\Access\CallbackAccess(static fn (): bool => true), $this->services());
+        $runner = new ActionRunner(new \Blockberg\Media\Access\CallbackAccess(static fn (): bool => true), fn (): Services => $this->services());
 
         try {
             $runner->run($action);

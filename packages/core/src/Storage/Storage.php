@@ -33,7 +33,11 @@ interface Storage
      */
     public function list(StoragePath $folder): array;
 
+    /** Null when there is nothing with exactly this name: `Cat.jpg` is not `cat.jpg`, also on a disk that ignores case. */
     public function info(StoragePath $path): ?StoredItem;
+
+    /** Whether something new can't have this name. On a disk that ignores case, `cat.jpg` takes `Cat.jpg` too. */
+    public function isTaken(StoragePath $path): bool;
 
     /**
      * @return resource

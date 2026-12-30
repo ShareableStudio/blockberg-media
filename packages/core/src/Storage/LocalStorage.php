@@ -28,6 +28,9 @@ final class LocalStorage implements Storage
 {
     private readonly string $root;
 
+    /** @var array<string, array{int, array<string, int>}> the names in a folder, with the time they were read for */
+    private array $names = [];
+
     public function __construct(string $folder)
     {
         if ($folder === '') {
@@ -76,6 +79,19 @@ final class LocalStorage implements Storage
         $file = $this->locate($path);
 
         return $file === null ? null : $this->describe($path, $file);
+    }
+
+    public function isTaken(StoragePath $path): bool
+    {
+        clearstatcache();
+        $folder = $path->isRoot() ? null : $this->locate($path->parent());
+        if ($folder === null) {
+            return $path->isRoot();
+        }
+
+        $place = $folder . '/' . $path->name();
+
+        return file_exists($place) || is_link($place);
     }
 
     public function read(StoragePath $file)
@@ -198,7 +214,12 @@ final class LocalStorage implements Storage
         }
     }
 
-    /** The place on disk, or null when it does not exist or a link is on the way. */
+    /**
+     * The place on disk, or null when it does not exist or a link is on the way.
+     *
+     * The name has to be written as it is on the disk. Windows and macOS also open `private` as `Private` or
+     * `PRIVAT~1`, but the permission was asked for the path as it was sent.
+     */
     private function locate(StoragePath $path): ?string
     {
         $place = $this->root;
@@ -207,13 +228,31 @@ final class LocalStorage implements Storage
         }
 
         foreach (explode('/', $path->value) as $name) {
+            $folder = $place;
             $place .= '/' . $name;
-            if (is_link($place) || !file_exists($place)) {
+            if (is_link($place) || !file_exists($place) || !$this->isExactName($folder, $name)) {
                 return null;
             }
         }
 
         return $place;
+    }
+
+    private function isExactName(string $folder, string $name): bool
+    {
+        $changed = (int) @filemtime($folder);
+        [$readFor, $names] = $this->names[$folder] ?? [null, []];
+        if ($readFor !== $changed || !isset($names[$name])) {
+            $names = array_flip(@scandir($folder, SCANDIR_SORT_NONE) ?: []);
+            // The time has whole seconds: a folder that changed just now may change again without showing it.
+            if ($changed < time() - 1) {
+                $this->names[$folder] = [$changed, $names];
+            } else {
+                unset($this->names[$folder]);
+            }
+        }
+
+        return isset($names[$name]);
     }
 
     private function existing(StoragePath $path): string

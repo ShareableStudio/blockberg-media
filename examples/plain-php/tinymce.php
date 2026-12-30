@@ -32,7 +32,8 @@ if (!isSignedIn()) {
 <textarea id="editor">&lt;p&gt;Choose the picture button, then the folder beside the address.&lt;/p&gt;</textarea>
 
 <script src="media.php?r=picker.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tinymce@8/tinymce.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tinymce@8.12.0/tinymce.min.js"
+        integrity="sha384-fiA6qMez8uLDL9CJzDiR6RywYnm1AOHScoMygk4yVI2kX1LwKTGfy8/5HjekZsgy" crossorigin="anonymous"></script>
 <script>
     tinymce.init({
         selector: '#editor',

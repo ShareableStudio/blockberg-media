@@ -61,6 +61,25 @@ test.describe('permissions', () => {
 		await expect(screens.details.getByRole('button', { name: 'Move' })).toHaveCount(0);
 	});
 
+	test('offers "Save as a copy" in the picture editor only with the permission to copy', async ({ page, lib, disk }) => {
+		disk.put('cat.png', quarters(20, 20));
+		const withoutCopy = await openLibrary(page, lib, { only: 'View,EditImage' });
+		await withoutCopy.choose('cat.png');
+		await withoutCopy.details.getByRole('button', { name: 'Edit picture' }).click();
+		await expect(withoutCopy.dialog).toHaveClass(/editor/);
+
+		await expect(withoutCopy.button('Save')).toBeVisible();
+		await expect(withoutCopy.button('Save as a copy')).toHaveCount(0);
+
+		const withCopy = await openLibrary(page, lib, { only: 'View,EditImage,Copy' });
+		await withCopy.choose('cat.png');
+		await withCopy.details.getByRole('button', { name: 'Edit picture' }).click();
+		await expect(withCopy.dialog).toHaveClass(/editor/);
+
+		await expect(withCopy.button('Save')).toBeVisible();
+		await expect(withCopy.button('Save as a copy')).toBeVisible();
+	});
+
 	test('lets the user create folders only with that permission', async ({ page, lib }) => {
 		await openLibrary(page, lib, { only: 'View,CreateFolder' });
 

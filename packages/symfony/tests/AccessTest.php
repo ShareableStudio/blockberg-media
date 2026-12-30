@@ -92,6 +92,7 @@ final class AccessTest extends TestCase
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame('access_denied', $this->json($client)['code']);
+        self::assertFileDoesNotExist($this->media() . '/.htaccess', 'A refused guest made the library write in the media folder.');
     }
 
     public function testRefusesAGuestAtTheFirewall(): void

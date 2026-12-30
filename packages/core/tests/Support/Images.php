@@ -40,6 +40,12 @@ final class Images
         return self::encode(self::flat($width, $height, self::GREEN), 'webp');
     }
 
+    /** Needs GD with AVIF; the library itself does not use it for AVIF, only a test makes the file. */
+    public static function avif(int $width = 8, int $height = 8): string
+    {
+        return self::encode(self::flat($width, $height, self::BLUE), 'avif');
+    }
+
     /** Four flat quarters: red top left, green top right, blue bottom left, yellow bottom right. */
     public static function quarters(int $width, int $height, string $format = 'png'): string
     {
@@ -153,6 +159,7 @@ final class Images
             'jpeg' => imagejpeg($image, null, 95),
             'gif' => imagegif($image),
             'webp' => imagewebp($image, null, 90),
+            'avif' => imageavif($image, null, 60),
         };
 
         return (string) ob_get_clean();

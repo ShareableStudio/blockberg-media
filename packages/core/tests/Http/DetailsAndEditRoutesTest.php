@@ -12,12 +12,15 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Tests\Http;
 
+use Blockberg\Media\Access\Permission;
 use Blockberg\Media\Event\ImageEdited;
+use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\EventRecorder;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\Jpeg;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class DetailsAndEditRoutesTest extends MediaTestCase
 {
@@ -324,5 +327,67 @@ final class DetailsAndEditRoutesTest extends MediaTestCase
 
         $this->assertError($response, 422, 'image');
         self::assertSame([], $config['editable']);
+    }
+
+    // ---- image/edit: a copy is a copy
+
+    /** Allows everything except the one permission on the one path, written exactly (not what is below it). */
+    private static function refusing(Permission $permission, string $path): \Closure
+    {
+        return static fn (Permission $asked, StoragePath $on): bool => !($asked === $permission && $on->value === $path);
+    }
+
+    public static function copiesThatAreRefused(): iterable
+    {
+        yield 'no Copy on the file' => ['sub/cat.png', 'sub/cat.png'];
+        yield 'no Copy on its folder' => ['sub/cat.png', 'sub'];
+        yield 'no Copy on the main folder, for a file in it' => ['cat.png', ''];
+    }
+
+    #[DataProvider('copiesThatAreRefused')]
+    public function testAnEditAsACopyNeedsCopyOnTheFileAndItsFolder(string $file, string $refused): void
+    {
+        $this->put($file, Images::png(8, 4));
+        $this->useLibrary(['access' => self::refusing(Permission::Copy, $refused)]);
+        $before = $this->snapshot();
+
+        $response = $this->send(Requests::post('image/edit', ['path' => $file, 'rotate' => '90', 'asCopy' => '1']));
+
+        $this->assertError($response, 403, 'access_denied');
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public function testAnEditAsACopyIsAllowedWithEditImageAndCopyOnTheFileAndItsFolder(): void
+    {
+        $this->put('sub/cat.png', Images::png(8, 4));
+        $this->useLibrary(['access' => static fn (Permission $asked): bool => in_array($asked, [Permission::EditImage, Permission::Copy, Permission::View], true)]);
+
+        $response = $this->send(Requests::post('image/edit', ['path' => 'sub/cat.png', 'rotate' => '90', 'asCopy' => '1']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertFileExists($this->root . '/sub/cat-2.png');
+    }
+
+    public function testAnEditAsACopyStillNeedsEditImage(): void
+    {
+        $this->put('cat.png', Images::png(8, 4));
+        $this->useLibrary(['access' => static fn (Permission $asked): bool => $asked !== Permission::EditImage]);
+        $before = $this->snapshot();
+
+        $response = $this->send(Requests::post('image/edit', ['path' => 'cat.png', 'rotate' => '90', 'asCopy' => '1']));
+
+        $this->assertError($response, 403, 'access_denied');
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public function testAnEditInPlaceNeedsOnlyEditImage(): void
+    {
+        $this->put('sub/cat.png', Images::png(8, 4));
+        $this->useLibrary(['access' => static fn (Permission $asked): bool => $asked !== Permission::Copy]);
+
+        $response = $this->send(Requests::post('image/edit', ['path' => 'sub/cat.png', 'rotate' => '90']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame([4, 8], $this->dims('sub/cat.png'));
     }
 }

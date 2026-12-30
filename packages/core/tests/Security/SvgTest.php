@@ -72,6 +72,12 @@ final class SvgTest extends MediaTestCase
         yield 'css expression' => [self::OPEN . '<rect width="1" height="1" style="width:expression(alert(1))"/></svg>', ['expression', 'alert']];
         yield 'css behavior' => [self::OPEN . '<rect width="1" height="1" style="behavior:url(x.htc)"/></svg>', ['behavior']];
         yield 'javascript in css' => [self::OPEN . '<rect width="1" height="1" style="background:javascript:alert(1)"/></svg>', ['javascript']];
+        yield 'an element splitting a word in a style element' => [self::OPEN . '<style>@im<a>x</a>port "https://evil.example/x.css";</style></svg>', ['evil.example', '<style', '@im']];
+        yield 'a title splitting a word in a style element' => [self::OPEN . '<style>@im<title>x</title>port "https://evil.example/x.css";</style></svg>', ['evil.example', '<style', '@im']];
+        yield 'an element after the rules in a style element' => [self::OPEN . '<style>rect{fill:red}<a>x</a></style></svg>', ['<style', 'rect{']];
+        yield 'a comment splitting a word in a style element' => [self::OPEN . '<style>@im<!---->port "https://evil.example/x.css";</style></svg>', ['evil.example', '<style']];
+        yield 'an empty cdata splitting a word in a style element' => [self::OPEN . '<style>@im<![CDATA[]]>port "https://evil.example/x.css";</style></svg>', ['evil.example', '<style']];
+        yield 'an import in cdata in a style element' => [self::OPEN . '<style><![CDATA[@import "https://evil.example/x.css";]]></style></svg>', ['evil.example', '<style']];
         yield 'markup in a style element' => [self::OPEN . '<style><![CDATA[</style><script>alert(1)</script><style>]]></style></svg>', ['alert']];
         yield 'xml-stylesheet instruction' => [
             '<?xml version="1.0"?><?xml-stylesheet href="https://evil.example/x.css" type="text/css"?>' . self::OPEN . '<rect width="1" height="1"/></svg>',
@@ -100,6 +106,24 @@ final class SvgTest extends MediaTestCase
         }
         self::assertStringStartsWith('<?xml version="1.0" encoding="UTF-8"?>', $clean);
         self::assertStringContainsString('<svg', $clean);
+    }
+
+    public static function stylesThatStay(): iterable
+    {
+        yield 'plain rules' => ['<style>rect{fill:#f00}</style>', 'rect{fill:#f00}'];
+        yield 'a reference into the file' => ['<style>rect{fill:url(#g)}</style>', 'url(#g)'];
+        yield 'rules and a comment of the file' => ['<style>rect{fill:#f00}<!-- a note --></style>', 'rect{fill:#f00}'];
+        yield 'rules in cdata' => ['<style><![CDATA[rect>circle{fill:#f00}]]></style>', '<![CDATA[rect>circle{fill:#f00}]]>'];
+    }
+
+    #[DataProvider('stylesThatStay')]
+    public function testKeepsAStyleElementWithOnlyTextThatLoadsNothing(string $style, string $rules): void
+    {
+        $clean = SvgSanitizer::clean(self::OPEN . $style . '<rect width="1" height="1"/></svg>');
+
+        self::assertStringContainsString('<style', $clean);
+        self::assertStringContainsString($rules, $clean);
+        self::assertStringNotContainsString('a note', $clean);
     }
 
     public static function refused(): iterable

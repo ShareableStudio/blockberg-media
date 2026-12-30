@@ -206,7 +206,7 @@ final class YiiApp
 
     /**
      * Every file and folder under a folder, with a checksum. The ".htaccess" that turns scripts off is left out: the
-     * library writes it as soon as it is created, also for a request it then refuses.
+     * library writes it for the first request that is allowed.
      *
      * @return list<string>
      */

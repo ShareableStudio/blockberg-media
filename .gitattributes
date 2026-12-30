@@ -1,0 +1,17 @@
+# Check out text files with LF on every OS: php-cs-fixer, Prettier and the shell hooks expect LF,
+# and core.autocrlf=true on Windows would otherwise turn them into CRLF in the working copy.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary

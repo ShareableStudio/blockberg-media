@@ -1,0 +1,58 @@
+# This file is part of Blockberg Media.
+#
+# @copyright 2026 Shareable.Studio
+# @author    Yang <yang@shareable.studio>
+# @license   MIT (see LICENSE)
+
+# PHPUnit on every supported PHP version, the lowest allowed dependencies on the lowest PHP, code style and
+# composer.json.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    name: PHPUnit · PHP ${{ matrix.php }}${{ matrix.lowest && ' · lowest' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        lowest: [false]
+        include:
+          - { php: '8.2', lowest: true }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, dom, exif, fileinfo, gd, mbstring
+          coverage: none
+          tools: composer:v2
+      - run: composer update --no-interaction --no-progress ${{ matrix.lowest && '--prefer-lowest --prefer-stable' || '' }}
+      - run: vendor/bin/phpunit
+
+  style:
+    name: PHP code style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --no-check-publish
+      - run: composer validate --strict --working-dir=packages/core
+      - run: composer update --no-interaction --no-progress
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff

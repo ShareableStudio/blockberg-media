@@ -1,0 +1,22 @@
+# IDE and OS files
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+# Dependencies
+vendor/
+node_modules/
+
+# Libraries: applications lock their own versions
+composer.lock
+
+# Local caches and output
+/runtime
+
+# Local environment
+.env
+.env.local
+
+# Claude Code: personal settings
+/.claude/settings.local.json

@@ -1,0 +1,35 @@
+{
+    "name": "blockberg/media-monorepo",
+    "description": "Development root of Blockberg Media. Not published: each packages/* folder is its own package.",
+    "type": "project",
+    "homepage": "https://blockberg.dev",
+    "license": "MIT",
+    "authors": [
+        {"name": "Yang", "email": "yang@shareable.studio"}
+    ],
+    "require": {
+        "php": ">=8.2 <8.7",
+        "blockberg/media": "@dev"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpunit/phpunit": "^11.5"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "autoload-dev": {
+        "psr-4": {
+            "Blockberg\\Media\\Tests\\": "packages/core/tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

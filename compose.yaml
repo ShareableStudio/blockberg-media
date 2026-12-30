@@ -1,0 +1,20 @@
+# This file is part of Blockberg Media.
+#
+# @copyright 2026 Shareable.Studio
+# @author    Yang <yang@shareable.studio>
+# @license   MIT (see LICENSE)
+
+# Development and tests. Use the Makefile (`make help`). Developed on PHP 8.2, the lowest supported version,
+# so newer syntax fails at once. Caches live in the git-ignored runtime/.
+services:
+  php:
+    build:
+      context: docker/php
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.2}
+    image: blockberg-media-php:${PHP_VERSION:-8.2}
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - .:/app
+    environment:
+      COMPOSER_CACHE_DIR: /app/runtime/cache/composer

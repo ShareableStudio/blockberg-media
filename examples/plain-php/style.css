@@ -1,0 +1,48 @@
+/**
+ * This file is part of Blockberg Media.
+ *
+ * @copyright 2026 Shareable.Studio
+ * @author    Yang <yang@shareable.studio>
+ * @license   MIT (see LICENSE)
+ */
+
+body {
+	max-width: 720px;
+	margin: 40px auto;
+	padding: 0 20px;
+	color: #111;
+	font: 16px/1.5 system-ui, sans-serif;
+}
+
+input {
+	padding: 9px 12px;
+	border: 1.5px solid #8a8a8a;
+	border-radius: 8px;
+	font: inherit;
+}
+
+button {
+	padding: 9px 16px;
+	border: 1.5px solid #111;
+	border-radius: 8px;
+	background: #111;
+	color: #fff;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+button:hover {
+	background: #fff;
+	color: #111;
+}
+
+img {
+	max-width: 100%;
+	max-height: 260px;
+	border-radius: 8px;
+}
+
+img:not([src]) {
+	display: none;
+}

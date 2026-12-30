@@ -1,0 +1,17 @@
+<?php
+
+/**
+ * This file is part of Blockberg Media.
+ *
+ * @copyright 2026 Shareable.Studio
+ * @author    Yang <yang@shareable.studio>
+ * @license   MIT (see LICENSE)
+ */
+
+declare(strict_types=1);
+
+// The password of this example. While it is empty nobody can sign in, so a forgotten copy on a server stays closed.
+// Your own project has its own sign-in: then media.php is the only file you need.
+return [
+    'password' => getenv('BLOCKBERG_MEDIA_PASSWORD') ?: '',
+];

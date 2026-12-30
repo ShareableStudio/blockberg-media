@@ -14,8 +14,8 @@ use PhpCsFixer\Config;
 use PhpCsFixer\Finder;
 
 $finder = Finder::create()
-    ->in(__DIR__ . '/packages')
-    ->exclude(['vendor', 'node_modules', 'dist'])
+    ->in([__DIR__ . '/packages', __DIR__ . '/examples'])
+    ->exclude(['vendor', 'node_modules', 'dist', 'storage', 'bootstrap/cache', 'uploads'])
     ->append([__FILE__]);
 
 return (new Config())

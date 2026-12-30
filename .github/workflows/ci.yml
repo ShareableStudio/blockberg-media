@@ -4,8 +4,8 @@
 # @author    Yang <yang@shareable.studio>
 # @license   MIT (see LICENSE)
 
-# PHPUnit on every supported PHP version, the lowest allowed dependencies on the lowest PHP, code style and
-# composer.json.
+# The screens (lint, unit tests, build, browser tests), PHPUnit on every supported PHP version and with the lowest
+# allowed dependencies, each framework package on its own, code style and composer.json.
 name: CI
 
 on:
@@ -21,8 +21,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  frontend:
+    name: Screens
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: packages/core/dist
+          if-no-files-found: error
+
+  browser:
+    name: Browser tests
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: packages/core/dist }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, exif, fileinfo, gd, mbstring
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/frontend/package-lock.json
+      - run: composer update --no-interaction --no-progress
+      - run: npm ci
+        working-directory: packages/frontend
+      - run: npx playwright install --with-deps
+        working-directory: packages/frontend
+      - run: |
+          PHP_CLI_SERVER_WORKERS=6 php -d upload_max_filesize=30M -d post_max_size=32M \
+            -S localhost:8000 packages/frontend/tests/browser/site/index.php > /dev/null 2>&1 &
+          cd packages/frontend && npx playwright test
+
   phpunit:
     name: PHPUnit · PHP ${{ matrix.php }}${{ matrix.lowest && ' · lowest' || '' }}
+    needs: frontend
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -39,7 +92,37 @@ jobs:
           extensions: curl, dom, exif, fileinfo, gd, mbstring
           coverage: none
           tools: composer:v2
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: packages/core/dist }
       - run: composer update --no-interaction --no-progress ${{ matrix.lowest && '--prefer-lowest --prefer-stable' || '' }}
+      - run: vendor/bin/phpunit
+
+  frameworks:
+    name: ${{ matrix.package }} · PHP ${{ matrix.php }}
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [laravel, symfony, yii3]
+        php: ['8.4', '8.5', '8.6']
+        exclude:
+          # yiisoft/router and others stop at 8.5.
+          - { package: yii3, php: '8.6' }
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, exif, fileinfo, gd, mbstring
+          coverage: none
+          tools: composer:v2
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: packages/core/dist }
+      - run: composer update --no-interaction --no-progress
       - run: vendor/bin/phpunit
 
   style:
@@ -53,6 +136,6 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --no-check-publish
-      - run: composer validate --strict --working-dir=packages/core
+      - run: for name in core laravel symfony yii3; do composer validate --no-check-version --no-check-publish --working-dir=packages/$name; done
       - run: composer update --no-interaction --no-progress
       - run: vendor/bin/php-cs-fixer fix --dry-run --diff

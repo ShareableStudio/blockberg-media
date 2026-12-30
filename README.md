@@ -2,9 +2,12 @@
 
 A free file manager and media library for any PHP app. Works with any editor, or none.
 
-> **In development.** The core and its HTTP API exist; the screens and the picker do not yet.
+> **In development.** Not released yet.
 
-- No database, no framework, no Node
+- Folders, search, upload by dropping, alt texts, and a picture editor: crop, turn, mirror, make smaller
+- A picker for your forms and for TinyMCE, CKEditor and Tiptap
+- No database, no framework, no Node. Packages for Laravel, Symfony and Yii3
+- In English and Vietnamese, on a phone too
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
 - Safe by default: everything is refused until you say who may use it
 
@@ -22,6 +25,15 @@ use Blockberg\Media\{Config, MediaLibrary};
 )))->run();
 ```
 
+```html
+<input id="cover" name="cover">
+<button type="button" data-blockberg-media="#cover" data-types="image">Choose</button>
+<script src="media.php?r=picker.js"></script>
+```
+
+- [Getting started](docs/getting-started.md), also on XAMPP without Composer
+- [The picker](docs/picker.md) and [text editors](docs/editors.md)
+- [Laravel, Symfony and Yii3](docs/frameworks.md)
 - [Configuration](docs/configuration.md)
 - [HTTP API](docs/http-api.md)
 - [Security, and the rule nginx needs](docs/security.md)

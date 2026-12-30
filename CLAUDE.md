@@ -20,13 +20,24 @@ packages/
       Image/             GD and Imagick drivers, thumbnails, JPEG metadata
       Security/          file types, SVG cleaning, web addresses, CSRF
       Event/  Exception/
-      Http/              routes, responses
+      Http/              routes, responses, the page of the screens and its files
+    dist/              the built screens, git-ignored, in every release
     tests/             Unit, Security, Http
+  frontend/          the screens and the picker, not published on its own
+    src/core/          plain TypeScript: API client, state
+    src/app/           the screens, Vue
+    src/picker/        picker.js: BlockbergMedia.open() and data-blockberg-media
+    lang/              en, vi
+    tests/             unit (Vitest), browser (Playwright, with its own small site)
+  laravel/           blockberg/media-laravel   route, gate, session, events
+  symfony/           blockberg/media-symfony   the same, as a bundle
+  yii3/              blockberg/media-yii3      the same, for yiisoft/config
+examples/plain-php/  a sign-in, a form field, TinyMCE; `make zip` packs it for XAMPP
 docs/
 ```
 
-Planned: `packages/laravel`, `packages/symfony`, `packages/yii3` (after core), `packages/frontend` (TypeScript and
-Vue, built into `packages/core/dist`), `examples/`. All packages share one version and are released together.
+All packages share one version and are released together. The framework packages follow the newest major of their
+framework and need PHP 8.4; core stays on 8.2.
 
 ## Rules
 
@@ -39,7 +50,13 @@ Everything runs in Docker; nothing is needed on the host.
 
 ```
 make build                      # PHP image (PHP 8.2; another one: PHP_VERSION=8.5)
-make install                    # Composer dependencies
+make install                    # Composer and npm dependencies
+make frontend                   # build the screens into packages/core/dist; needed before the PHP tests
+make frontend-test              # lint and unit tests of the TypeScript code
+make browser-test               # Playwright; flags go in ARGS="--project=chromium"
+make adapters                   # install and test the framework packages on PHP 8.5
+make example                    # http://localhost:8111, password "example"
+make zip                        # runtime/blockberg-media.zip for XAMPP
 make test                       # PHPUnit; flags go in ARGS="--filter Upload"
 make cs-fix                     # php-cs-fixer: PSR-12, strict types, file header
 ```

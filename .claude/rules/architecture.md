@@ -8,7 +8,7 @@ Always loaded. If a change seems to need an exception, stop and ask.
 |---|---|---|
 | 1. Core | `blockberg/media` (`packages/core`) | No framework, no editor |
 | 2. Framework | `blockberg/media-laravel`, `-symfony`, `-yii3` | Core only |
-| 3. Editor | plugins for TinyMCE, Tiptap, CKEditor | The picker's `open()` only |
+| 3. Editor | none, a few lines in `docs/editors.md` | The picker's `open()` only |
 
 - Core works alone, with plain PHP and an `<input>`
 - `blockberg/media` never requires `blockberg/core`, nor the reverse

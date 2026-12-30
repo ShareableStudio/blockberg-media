@@ -663,8 +663,26 @@ textarea.input {
 	gap: 8px;
 }
 
+/* Smaller than the main buttons, so these stay in second place */
 .details-actions .button {
-	padding: 0 8px;
+	min-height: 32px;
+	padding: 0 10px;
+	gap: 6px;
+	border-width: 1px;
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.details-actions .icon {
+	width: 15px;
+	height: 15px;
+}
+
+/* A finger needs the full height */
+@media (pointer: coarse) {
+	.details-actions .button {
+		min-height: 40px;
+	}
 }
 
 /* Messages */

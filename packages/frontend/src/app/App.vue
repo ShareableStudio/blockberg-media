@@ -281,7 +281,7 @@ function showDetails(event: MouseEvent): void {
 					<AppIcon name="delete" />
 				</button>
 			</template>
-			<button v-if="library.chosen.length > 0" type="button" class="button" @click="library.clear()">{{ t('clear') }}</button>
+			<button v-if="library.chosen.length > 0" type="button" class="button" @click="library.clear()"><AppIcon name="close" />{{ t('clear') }}</button>
 			<button v-if="picker !== null" type="button" class="button is-main" :disabled="!canInsert" @click="context.insert(library.chosen)">
 				{{ library.chosen.length > 1 && picker.multiple ? t('insertMany', { count: library.chosen.length }) : t('insert') }}
 			</button>

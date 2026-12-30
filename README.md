@@ -44,6 +44,10 @@ use Blockberg\Media\{Config, MediaLibrary};
 The idea started with [fileimagemanager](https://github.com/radekhulan/fileimagemanager) by Radek Hulán. The code
 of Blockberg Media is written from scratch.
 
+## Author
+
+Yang <yang@shareable.studio>, Shareable.Studio · <https://blockberg.dev>
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

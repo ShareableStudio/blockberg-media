@@ -4,6 +4,7 @@
 #
 # @copyright 2026 Shareable.Studio
 # @author    Yang <yang@shareable.studio>
+# @link      https://blockberg.dev
 # @license   MIT (see LICENSE)
 
 # Packs the plain PHP example with its libraries, ready to unpack into htdocs. Run by `make zip`.

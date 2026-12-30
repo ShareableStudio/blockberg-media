@@ -4,6 +4,7 @@
 #
 # @copyright 2026 Shareable.Studio
 # @author    Yang <yang@shareable.studio>
+# @link      https://blockberg.dev
 # @license   MIT (see LICENSE)
 
 # Claude Code PostToolUse hook — syntax-check PHP files right after they are written.

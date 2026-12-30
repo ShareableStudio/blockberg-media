@@ -5,6 +5,7 @@
  *
  * @copyright 2026 Shareable.Studio
  * @author    Yang <yang@shareable.studio>
+ * @link      https://blockberg.dev
  * @license   MIT (see LICENSE)
  */
 
@@ -36,6 +37,7 @@ return (new Config())
 
                 @copyright 2026 Shareable.Studio
                 @author    Yang <yang@shareable.studio>
+                @link      https://blockberg.dev
                 @license   MIT (see LICENSE)
                 HEADER,
             'comment_type' => 'PHPDoc',

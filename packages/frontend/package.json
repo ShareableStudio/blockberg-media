@@ -5,6 +5,7 @@
   "private": true,
   "license": "MIT",
   "author": "Yang <yang@shareable.studio>",
+  "homepage": "https://blockberg.dev",
   "type": "module",
   "scripts": {
     "build": "vue-tsc --noEmit && vite build && vite build --mode picker",

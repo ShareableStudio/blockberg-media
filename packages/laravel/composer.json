@@ -1,0 +1,49 @@
+{
+    "name": "blockberg/media-laravel",
+    "description": "Blockberg Media for Laravel: the file manager behind your own sign-in, gates, session and events.",
+    "type": "library",
+    "homepage": "https://blockberg.dev",
+    "license": "MIT",
+    "authors": [
+        {"name": "Yang", "email": "yang@shareable.studio"}
+    ],
+    "keywords": ["laravel", "file-manager", "media-library", "upload", "file-picker"],
+    "require": {
+        "php": ">=8.4.1 <8.7",
+        "blockberg/media": "@dev",
+        "illuminate/contracts": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/routing": "^13.0",
+        "illuminate/support": "^13.0",
+        "nyholm/psr7": "^1.8",
+        "psr/event-dispatcher": "^1.0",
+        "symfony/psr-http-message-bridge": "^8.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "repositories": [
+        {"type": "path", "url": "../core"}
+    ],
+    "autoload": {
+        "psr-4": {
+            "Blockberg\\Media\\Laravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Blockberg\\Media\\Laravel\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Blockberg\\Media\\Laravel\\MediaServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

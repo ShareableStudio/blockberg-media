@@ -1,0 +1,100 @@
+<?php
+
+/**
+ * This file is part of Blockberg Media.
+ *
+ * @copyright 2026 Shareable.Studio
+ * @author    Yang <yang@shareable.studio>
+ * @license   MIT (see LICENSE)
+ */
+
+declare(strict_types=1);
+
+namespace Blockberg\Media\Symfony\Tests;
+
+use Blockberg\Media\Symfony\Tests\Support\Pictures;
+use Blockberg\Media\Symfony\Tests\Support\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+
+final class OptionsTest extends TestCase
+{
+    public function testSlugNamesReachesConfig(): void
+    {
+        $client = $this->client(['options' => ['slugNames' => true]]);
+        $this->login($client);
+
+        $this->sendUpload($client, 'Ảnh Đẹp Đà Lạt.PNG', Pictures::png(), ['folder' => ''], $this->token($client));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('anh-dep-da-lat.png', $this->json($client)['name']);
+        self::assertFileExists($this->media() . '/anh-dep-da-lat.png');
+    }
+
+    public function testSlugNamesAlsoApplyToANewFolder(): void
+    {
+        $client = $this->client(['options' => ['slugNames' => true]]);
+        $this->login($client);
+
+        $this->sendJson($client, 'folder/create', ['folder' => '', 'name' => 'Hình ảnh 2026'], $this->token($client));
+
+        self::assertResponseIsSuccessful();
+        self::assertDirectoryExists($this->media() . '/hinh-anh-2026');
+    }
+
+    public function testExtensionsReachConfig(): void
+    {
+        $client = $this->client(['options' => ['extensions' => ['png']]]);
+        $this->login($client);
+        $token = $this->token($client);
+
+        $this->sendUpload($client, 'photo.jpg', Pictures::jpeg(), ['folder' => ''], $token);
+        self::assertResponseStatusCodeSame(415);
+        self::assertSame('file_type', $this->json($client)['code']);
+        self::assertFileDoesNotExist($this->media() . '/photo.jpg');
+
+        $this->sendUpload($client, 'photo.png', Pictures::png(), ['folder' => ''], $token);
+        self::assertResponseIsSuccessful();
+        self::assertFileExists($this->media() . '/photo.png');
+    }
+
+    public function testMaxBytesReachesConfig(): void
+    {
+        $client = $this->client(['options' => ['maxBytes' => 100]]);
+        $this->login($client);
+
+        $this->sendUpload($client, 'photo.png', Pictures::png(64, 64), ['folder' => ''], $this->token($client));
+
+        self::assertResponseStatusCodeSame(413);
+        self::assertSame('too_large', $this->json($client)['code']);
+        self::assertFileDoesNotExist($this->media() . '/photo.png');
+    }
+
+    public function testAnUnknownOptionFailsAndNamesTheOption(): void
+    {
+        $client = $this->client(['options' => ['slugNamse' => true]]);
+        $this->login($client);
+        $client->catchExceptions(false);
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('slugNamse');
+
+        $this->read($client, 'config');
+    }
+
+    public function testAnUnknownOptionIsNotSilentlyIgnoredWithTheNormalErrorHandling(): void
+    {
+        $client = $this->client(['options' => ['slugNamse' => true]]);
+        $this->login($client);
+
+        $this->read($client, 'config');
+
+        self::assertResponseStatusCodeSame(500);
+    }
+
+    public function testAnEmptyAddressIsRefusedWhenTheKernelBoots(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        $this->client(['url' => '']);
+    }
+}

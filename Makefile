@@ -13,11 +13,12 @@ ifneq ($(shell uname), Darwin)
 endif
 
 PHP := docker compose run --rm php
+NODE := docker compose run --rm node
 # Flags go in ARGS: make test ARGS="--filter Upload"
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build install test cs-fix cs-check shell clear
+.PHONY: help build install frontend frontend-test browser-test test adapters example zip cs-fix cs-check shell clear
 
 help: ## List the targets.
 	@grep -hE "^[a-z-]+:.*##" $(MAKEFILE_LIST) | sed -E "s/:.*## /\t/" | expand -t 14
@@ -25,11 +26,37 @@ help: ## List the targets.
 build: ## Build the PHP image.
 	docker compose build
 
-install: ## Install the Composer dependencies.
+install: ## Install the Composer and npm dependencies.
 	$(PHP) composer update --no-interaction $(ARGS)
+	$(NODE) npm ci
+
+frontend: ## Build the screens and the picker into packages/core/dist.
+	$(NODE) npm run build
+
+frontend-test: ## Lint and test the TypeScript code.
+	$(NODE) npm run lint
+	$(NODE) npm test
+
+browser-test: ## Test the built screens in Chromium, Firefox and WebKit (run make frontend first).
+	docker compose run --rm browser npx playwright test $(ARGS)
+	docker compose rm --stop --force site
 
 test: ## Run PHPUnit.
 	$(PHP) vendor/bin/phpunit $(ARGS)
+
+adapters: ## Install and test the framework packages, each on its own, on PHP 8.5 (they need 8.4).
+	PHP_VERSION=8.5 docker compose build php
+	for name in laravel symfony yii3; do \
+		PHP_VERSION=8.5 docker compose run --rm -w /app/packages/$$name php sh -c \
+			"composer update --no-interaction --no-progress --quiet && vendor/bin/phpunit" || exit 1; \
+	done
+
+example: ## Run the plain PHP example on http://localhost:8111 (password: example).
+	docker compose run --rm -w /app/examples/plain-php php composer update --no-interaction --no-progress --quiet
+	docker compose up example
+
+zip: frontend ## Pack the plain PHP example with everything it needs into runtime/blockberg-media.zip.
+	$(PHP) sh tools/zip.sh
 
 cs-fix: ## Format the PHP files (PSR-12, strict types, file header).
 	$(PHP) vendor/bin/php-cs-fixer fix $(ARGS)

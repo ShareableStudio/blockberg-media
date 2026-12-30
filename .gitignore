@@ -20,3 +20,11 @@ composer.lock
 
 # Claude Code: personal settings
 /.claude/settings.local.json
+
+# Built from packages/frontend; part of every release
+/packages/core/dist
+/packages/frontend/test-results
+/packages/frontend/playwright-report
+
+# What the examples collect
+/examples/*/uploads

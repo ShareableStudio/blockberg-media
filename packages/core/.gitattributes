@@ -1,0 +1,3 @@
+# Not in the downloads Composer makes.
+/tests export-ignore
+/.gitattributes export-ignore

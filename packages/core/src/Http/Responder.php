@@ -29,7 +29,7 @@ use Psr\Http\Message\ResponseInterface;
 final class Responder
 {
     /** A browser must never take an answer for a page of the application, whatever is in it. */
-    private const SAFE_HEADERS = [
+    public const SAFE_HEADERS = [
         'X-Content-Type-Options' => 'nosniff',
         'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'; sandbox",
     ];

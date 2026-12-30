@@ -12,9 +12,13 @@ declare(strict_types=1);
 
 namespace Blockberg\Media;
 
+use Blockberg\Media\Action\Browse\ShowSettings;
 use Blockberg\Media\Details\JsonDetailsStore;
+use Blockberg\Media\Exception\AccessDeniedException;
 use Blockberg\Media\Exception\CsrfException;
 use Blockberg\Media\Exception\MediaException;
+use Blockberg\Media\Http\AppPage;
+use Blockberg\Media\Http\Assets;
 use Blockberg\Media\Http\Input;
 use Blockberg\Media\Http\Responder;
 use Blockberg\Media\Http\Router;
@@ -50,11 +54,15 @@ final class MediaLibrary implements RequestHandlerInterface
     private readonly Csrf $csrf;
     private readonly ActionRunner $runner;
     private readonly bool $slugNames;
+    private readonly Assets $assets;
+    private readonly AppPage $page;
 
     public function __construct(Config $config)
     {
         $this->csrf = $config->csrf ?? new SessionCsrf();
         $this->slugNames = $config->slugNames;
+        $this->assets = new Assets(dirname(__DIR__) . '/dist');
+        $this->page = new AppPage($this->assets, $config->url);
         $this->runner = new ActionRunner($config->access, self::services($config));
     }
 
@@ -71,12 +79,17 @@ final class MediaLibrary implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $route = $request->getQueryParams()['r'] ?? '';
-        $method = is_string($route) ? Router::method($route) : null;
+        $route = is_string($route) ? $route : '';
+        $method = Router::method($route);
         if ($method === null) {
             return Responder::json(['error' => 'There is no such route.', 'code' => 'not_found'], 404);
         }
         if ($request->getMethod() !== $method) {
             return Responder::json(['error' => 'This needs ' . $method . '.', 'code' => 'method'], 405)->withHeader('Allow', $method);
+        }
+
+        if (in_array($route, Router::SCREENS, true)) {
+            return $this->screen($route, $request);
         }
 
         try {
@@ -123,6 +136,26 @@ final class MediaLibrary implements RequestHandlerInterface
             echo $body->read(self::CHUNK_BYTES);
             flush();
         }
+    }
+
+    /** The page of the screens and the files it loads. The page needs the permission to view, the files none. */
+    private function screen(string $route, ServerRequestInterface $request): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+        if ($route === 'app') {
+            try {
+                $this->runner->run(new ShowSettings());
+            } catch (AccessDeniedException $error) {
+                return $this->page->refuse($error->getMessage());
+            }
+
+            return $this->page->show($query);
+        }
+
+        $name = $route === 'asset' ? $query['name'] ?? '' : $route;
+
+        return $this->assets->respond(is_string($name) ? $name : '', $request->getHeaderLine('If-None-Match'))
+            ?? Responder::json(['error' => 'There is no such file.', 'code' => 'not_found'], 404);
     }
 
     private function checkCsrf(ServerRequestInterface $request, Input $input): void

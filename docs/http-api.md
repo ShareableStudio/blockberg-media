@@ -10,6 +10,8 @@ One address, with the action in `r`: `media.php?r=items&folder=images`. It needs
 
 | `r` | Method | Values | Permission |
 |---|---|---|---|
+| `app` | GET | `folder`, `locale` (`en`, `vi`) | View; the page of the screens |
+| `picker.js`, `asset` | GET | `name` | none; the scripts and styles |
 | `config` | GET | | View |
 | `items` | GET | `folder`, `search`, `type`, `sort` (`name`, `modified`, `size`), `descending`, `page`, `perPage` (up to 200) | View |
 | `folders` | GET | `folder` | View |

@@ -18,3 +18,55 @@ services:
       - .:/app
     environment:
       COMPOSER_CACHE_DIR: /app/runtime/cache/composer
+
+  # Builds and tests the screens. Node is needed here only, never by users.
+  node:
+    image: node:24-alpine
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app/packages/frontend
+    volumes:
+      - .:/app
+    environment:
+      npm_config_cache: /app/runtime/cache/npm
+      HOME: /tmp
+
+  # The example in plain PHP (make example): http://localhost:8111, password "example"
+  example:
+    image: blockberg-media-php:${PHP_VERSION:-8.2}
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app/examples/plain-php
+    command: php -d upload_max_filesize=30M -d post_max_size=32M -S 0.0.0.0:8000
+    ports:
+      - "127.0.0.1:8111:8000"
+    volumes:
+      - .:/app
+    environment:
+      BLOCKBERG_MEDIA_PASSWORD: example
+      PHP_CLI_SERVER_WORKERS: 6
+
+  # Browser tests (make browser-test): a small site on PHP's own web server, and Playwright beside it.
+  site:
+    image: blockberg-media-php:${PHP_VERSION:-8.2}
+    user: "${UID:-1000}:${GID:-1000}"
+    command: php -d upload_max_filesize=30M -d post_max_size=32M -S 0.0.0.0:8000 packages/frontend/tests/browser/site/index.php
+    ports:
+      - "127.0.0.1:${SITE_PORT:-8110}:8000"
+    volumes:
+      - .:/app
+    environment:
+      PHP_CLI_SERVER_WORKERS: 6
+
+  browser:
+    # The same version as @playwright/test in package.json.
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app/packages/frontend
+    # localhost, so the browser takes the site for a secure one, as https is.
+    network_mode: "service:site"
+    ipc: host
+    depends_on:
+      - site
+    volumes:
+      - .:/app
+    environment:
+      HOME: /tmp

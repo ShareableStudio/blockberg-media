@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+This file is part of Blockberg Media.
+
+@copyright 2026 Shareable.Studio
+@author    Yang <yang@shareable.studio>
+@license   MIT (see LICENSE)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page with a picker</title>
+<!-- Styles of a page that has no manners: none of them may reach the picker. -->
+<style>iframe { height: 20px; border: 9px solid red; } button { text-transform: uppercase; } dialog { width: 50px; }</style>
+</head>
+<body>
+<button id="open">Choose</button>
+<pre id="result"></pre>
+<form id="form" onsubmit="window.__submitted = true; return false">
+	<input id="cover" name="cover">
+	<img id="preview" alt="" width="40">
+	<button id="pick" data-blockberg-media="#cover, #preview" data-types="image"><span id="icon">&#9733;</span> Pick</button>
+</form>
+<script>
+	const lib = new URLSearchParams(location.search).get('lib') ?? 'default';
+	const script = document.createElement('script');
+	script.src = `/media.php?lib=${lib}&r=picker.js`;
+	document.head.append(script);
+
+	window.__events = [];
+	for (const type of ['input', 'change']) {
+		document.getElementById('cover').addEventListener(type, () => window.__events.push(type));
+	}
+
+	const options = JSON.parse(new URLSearchParams(location.search).get('options') ?? '{}');
+	document.getElementById('open').onclick = async () => {
+		const chosen = await BlockbergMedia.open(options);
+		document.getElementById('result').textContent = JSON.stringify(chosen);
+	};
+</script>
+</body>
+</html>

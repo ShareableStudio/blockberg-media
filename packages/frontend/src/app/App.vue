@@ -1,0 +1,299 @@
+<!--
+This file is part of Blockberg Media.
+
+@copyright 2026 Shareable.Studio
+@author    Yang <yang@shareable.studio>
+@license   MIT (see LICENSE)
+-->
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nameOf, stepsTo } from '../core/paths';
+import type { SortKey } from '../core/library';
+import type { TextKey } from '../core/i18n';
+import type { Kind, MediaFile, PickerRequest } from '../core/types';
+import AppIcon from './components/AppIcon.vue';
+import DetailsPanel from './components/DetailsPanel.vue';
+import FileGrid from './components/FileGrid.vue';
+import FolderCard from './components/FolderCard.vue';
+import FolderNode from './components/FolderNode.vue';
+import ImageEditor from './components/ImageEditor.vue';
+import ItemDialogs, { type Task } from './components/ItemDialogs.vue';
+import UploadStatus from './components/UploadStatus.vue';
+import { createContext } from './context';
+import { remember, remembered } from './memory';
+
+const props = defineProps<{ address: string; folder: string; picker: PickerRequest | null }>();
+const context = createContext(props.address, props.picker);
+const { library, locale, notice, t, explain } = context;
+
+const KINDS: Record<Kind, TextKey> = { image: 'typeImage', video: 'typeVideo', audio: 'typeAudio', document: 'typeDocument' };
+const SORTS: Record<SortKey, TextKey> = { newest: 'sortNewest', name: 'sortName', largest: 'sortLargest' };
+
+const view = ref(remembered('view') === 'list' ? 'list' : 'grid');
+const task = ref<Task | null>(null);
+const editing = ref<MediaFile | null>(null);
+const treeIsOpen = ref(false);
+const detailsAreHidden = ref(false);
+const fileField = ref<HTMLInputElement>();
+const dragDepth = ref(0);
+let searchTimer = 0;
+
+const folderName = computed(() => nameOf(library.folder) || t('library'));
+const single = computed(() => (library.chosen.length === 1 ? library.chosen[0] : undefined));
+const canInsert = computed(() => library.chosen.length > 0 && (props.picker?.multiple === true || library.chosen.length === 1));
+/** A list of types from the page that opened the picker is a promise to it: the user can't widen it. */
+const kinds = computed(() => (library.types.length > 0 ? [] : (Object.keys(library.settings?.types ?? {}) as Kind[])));
+const accept = computed(() =>
+	Object.entries(library.settings?.types ?? {})
+		.filter(([kind]) => library.types.length === 0 || library.types.includes(kind) || library.types.some((type) => type.startsWith(kind + '/')))
+		.flatMap(([, extensions]) => extensions.map((extension) => '.' + extension))
+		.join(','),
+);
+
+const savedSort = remembered('sort');
+if (savedSort !== null && savedSort in SORTS) {
+	library.sort = savedSort as SortKey;
+}
+void library.start(props.folder);
+
+function open(folder: string): void {
+	window.clearTimeout(searchTimer);
+	treeIsOpen.value = false;
+	void library.open(folder);
+}
+
+function search(): void {
+	window.clearTimeout(searchTimer);
+	searchTimer = window.setTimeout(() => library.load(), 250);
+}
+
+function sort(): void {
+	remember('sort', library.sort);
+	void library.load();
+}
+
+function show(value: 'grid' | 'list'): void {
+	view.value = value;
+	remember('view', value);
+}
+
+function use(file: MediaFile): void {
+	if (props.picker !== null) {
+		context.insert([file]);
+	} else if (library.isEditable(file) && library.may('EditImage')) {
+		editing.value = file;
+	} else {
+		detailsAreHidden.value = false;
+	}
+}
+
+function askToDelete(): void {
+	const [first] = library.chosen;
+	if (first && library.may('Delete')) {
+		task.value = { type: 'delete', paths: library.chosen.map(({ id }) => id), name: first.name, isFolder: false };
+	}
+}
+
+function pickFiles(event: Event): void {
+	const field = event.target as HTMLInputElement;
+	context.upload(field.files ?? []);
+	field.value = '';
+}
+
+function enter(event: DragEvent): void {
+	if (event.dataTransfer?.types.includes('Files')) {
+		event.preventDefault();
+		dragDepth.value++;
+	}
+}
+
+function drop(event: DragEvent): void {
+	dragDepth.value = 0;
+	context.upload(event.dataTransfer?.files ?? []);
+}
+
+function press(event: KeyboardEvent): void {
+	if (event.key !== 'Escape') {
+		return;
+	}
+	// Dialogs close themselves, and only then would the library close too.
+	if (event.defaultPrevented || document.querySelector('dialog[open]')) {
+		return;
+	}
+	if (treeIsOpen.value) {
+		treeIsOpen.value = false;
+	} else if (props.picker !== null) {
+		context.leave();
+	}
+}
+// On the window: right after opening, nothing in the page has the focus yet.
+onMounted(() => window.addEventListener('keydown', press));
+onBeforeUnmount(() => window.removeEventListener('keydown', press));
+
+/** Where the details lie over the files, ticking several boxes must not bring them up each time. */
+function showDetails(event: MouseEvent): void {
+	const isTicking = event.target instanceof Element && event.target.closest('.tile-box') !== null;
+	detailsAreHidden.value = isTicking && window.matchMedia('(max-width: 1000px)').matches;
+}
+</script>
+
+<template>
+	<div
+		class="media"
+		@dragenter="enter"
+		@dragover.prevent
+		@dragleave="dragDepth = Math.max(0, dragDepth - 1)"
+		@drop.prevent="drop"
+	>
+		<header class="head">
+			<button type="button" class="button is-quiet is-square only-small" :aria-label="t('showFolders')" :aria-expanded="treeIsOpen" @click="treeIsOpen = true">
+				<AppIcon name="menu" />
+			</button>
+			<h1>Blockberg Media</h1>
+			<label class="search">
+				<AppIcon name="search" />
+				<input
+					v-model="library.search"
+					type="search"
+					class="input"
+					:placeholder="t('search', { name: folderName })"
+					:aria-label="t('search', { name: folderName })"
+					@input="search"
+				/>
+			</label>
+			<button v-if="picker === null" type="button" class="button only-large" @click="context.setLocale(locale === 'vi' ? 'en' : 'vi')">
+				{{ t('switchLanguage') }}
+			</button>
+			<button v-if="library.may('CreateFolder')" type="button" class="button" :aria-label="t('newFolder')" @click="task = { type: 'create' }">
+				<AppIcon name="plus" /><span class="only-large">{{ t('newFolder') }}</span>
+			</button>
+			<template v-if="library.may('Upload')">
+				<button
+					v-if="library.settings?.uploadFromUrl"
+					type="button"
+					class="button is-square"
+					:aria-label="t('uploadUrl')"
+					:title="t('uploadUrl')"
+					@click="task = { type: 'address' }"
+				>
+					<AppIcon name="link" />
+				</button>
+				<button type="button" class="button is-main" @click="fileField?.click()"><AppIcon name="upload" />{{ t('upload') }}</button>
+				<input ref="fileField" type="file" multiple hidden :accept="accept" @change="pickFiles" />
+			</template>
+			<button v-if="picker !== null" type="button" class="button is-quiet is-square" :aria-label="t('close')" @click="context.leave()">
+				<AppIcon name="close" />
+			</button>
+		</header>
+
+		<nav class="side" :class="{ 'is-open': treeIsOpen }" :aria-label="t('folders')">
+			<ul v-if="library.settings !== null" class="tree">
+				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" />
+			</ul>
+		</nav>
+		<div v-if="treeIsOpen" class="shade" @click="treeIsOpen = false" />
+
+		<main class="main" :class="{ 'is-list': view === 'list', 'has-many': library.chosen.length > 1 }" :aria-busy="library.loading">
+			<div class="bar">
+				<nav class="crumbs">
+					<button v-if="library.folder !== ''" type="button" @click="open('')">{{ t('library') }}</button>
+					<strong v-else>{{ t('library') }}</strong>
+					<template v-for="step in stepsTo(library.folder)" :key="step">
+						<span aria-hidden="true">/</span>
+						<strong v-if="step === library.folder">{{ nameOf(step) }}</strong>
+						<button v-else type="button" @click="open(step)">{{ nameOf(step) }}</button>
+					</template>
+				</nav>
+				<select v-if="kinds.length > 1" v-model="library.kind" class="input" :aria-label="t('type')" @change="library.load()">
+					<option value="">{{ t('typeAll') }}</option>
+					<option v-for="kind in kinds" :key="kind" :value="kind">{{ t(KINDS[kind]) }}</option>
+				</select>
+				<select v-model="library.sort" class="input" :aria-label="t('sort')" @change="sort">
+					<option v-for="(name, key) in SORTS" :key="key" :value="key">{{ t(name) }}</option>
+				</select>
+				<button type="button" class="button is-square" :aria-label="t('grid')" :aria-pressed="view === 'grid'" @click="show('grid')"><AppIcon name="grid" /></button>
+				<button type="button" class="button is-square" :aria-label="t('list')" :aria-pressed="view === 'list'" @click="show('list')"><AppIcon name="list" /></button>
+			</div>
+
+			<div v-if="library.failure !== null" class="empty" role="alert">
+				<p>{{ explain(library.failure) }}</p>
+				<button type="button" class="button" @click="library.settings === null ? library.start(library.folder) : library.load()">{{ t('retry') }}</button>
+			</div>
+			<template v-else>
+				<template v-if="library.folders.length > 0">
+					<h2>{{ t('folders') }}</h2>
+					<div class="folders">
+						<FolderCard
+							v-for="item in library.folders"
+							:key="item.id"
+							:folder="item"
+							@open="open(item.id)"
+							@rename="task = { type: 'renameFolder', folder: item }"
+							@move="task = { type: 'move', paths: [item.id] }"
+							@delete="task = { type: 'delete', paths: [item.id], name: item.name, isFolder: true }"
+						/>
+					</div>
+				</template>
+				<template v-if="library.files.length > 0">
+					<h2>{{ t('files') }}</h2>
+					<FileGrid @use="use" @delete="askToDelete" @click="showDetails" />
+					<button v-if="library.page < library.pages" type="button" class="button more" :disabled="library.loading" @click="library.load(library.page + 1)">
+						{{ t('loadMore') }}
+					</button>
+				</template>
+				<p v-else-if="library.loading" class="quiet" role="status">{{ t('loading') }}…</p>
+				<div v-else-if="library.search !== '' || library.kind !== ''" class="empty">
+					<p>{{ t('nothingFound') }}</p>
+				</div>
+				<div v-else-if="library.folders.length === 0" class="empty">
+					<AppIcon name="upload" />
+					<strong>{{ t('empty') }}</strong>
+					<p v-if="library.may('Upload')">{{ t('emptyHint') }}</p>
+				</div>
+			</template>
+		</main>
+
+		<DetailsPanel
+			v-if="single && !detailsAreHidden"
+			:key="single.id"
+			:file="single"
+			@close="detailsAreHidden = true"
+			@edit="editing = single"
+			@rename="task = { type: 'rename', file: single }"
+			@move="task = { type: 'move', paths: [single.id] }"
+			@delete="askToDelete"
+		/>
+
+		<footer class="foot">
+			<span>{{ library.chosen.length > 0 ? t('chosen', { count: library.chosen.length }) : t('nothingChosen') }}</span>
+			<template v-if="library.chosen.length > 1">
+				<button
+					v-if="library.may('Move')"
+					type="button"
+					class="button is-square"
+					:aria-label="t('move')"
+					:title="t('move')"
+					@click="task = { type: 'move', paths: library.chosen.map(({ id }) => id) }"
+				>
+					<AppIcon name="move" />
+				</button>
+				<button v-if="library.may('Delete')" type="button" class="button is-square" :aria-label="t('delete')" :title="t('delete')" @click="askToDelete">
+					<AppIcon name="delete" />
+				</button>
+			</template>
+			<button v-if="library.chosen.length > 0" type="button" class="button" @click="library.clear()">{{ t('clear') }}</button>
+			<button v-if="picker !== null" type="button" class="button is-main" :disabled="!canInsert" @click="context.insert(library.chosen)">
+				{{ library.chosen.length > 1 && picker.multiple ? t('insertMany', { count: library.chosen.length }) : t('insert') }}
+			</button>
+		</footer>
+
+		<UploadStatus />
+		<div class="notice-place" aria-live="polite">
+			<p v-if="notice" class="notice" :class="{ 'is-error': notice.isError }">{{ notice.text }}</p>
+		</div>
+		<div v-if="dragDepth > 0 && library.may('Upload')" class="drop">{{ t('dropHere', { name: folderName }) }}</div>
+
+		<ItemDialogs v-if="task !== null" :key="task.type" :task="task" @close="task = null" />
+		<ImageEditor v-if="editing !== null" :file="editing" @close="editing = null" />
+	</div>
+</template>

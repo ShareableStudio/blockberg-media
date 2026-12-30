@@ -1,0 +1,218 @@
+/**
+ * This file is part of Blockberg Media.
+ *
+ * @copyright 2026 Shareable.Studio
+ * @author    Yang <yang@shareable.studio>
+ * @license   MIT (see LICENSE)
+ */
+
+import type { Api } from './api';
+import { isWithin, parentOf } from './paths';
+import type { ImageChange, Kind, MediaFile, MediaFolder, Permission, Settings } from './types';
+
+export type SortKey = 'newest' | 'name' | 'largest';
+
+const SORTS: Record<SortKey, Record<string, string>> = {
+	newest: { sort: 'modified', descending: '1' },
+	name: { sort: 'name' },
+	largest: { sort: 'size', descending: '1' },
+};
+
+/** What is on the screen: one folder or the result of a search, and what is chosen in it. */
+export class Library {
+	settings: Settings | null = null;
+	folder = '';
+	folders: MediaFolder[] = [];
+	files: MediaFile[] = [];
+	can: Permission[] = [];
+	total = 0;
+	page = 1;
+	pages = 1;
+	search = '';
+	kind: Kind | '' = '';
+	sort: SortKey = 'newest';
+	chosen: MediaFile[] = [];
+	loading = false;
+	failure: unknown = null;
+	/** Goes up when folders were added, renamed, moved or deleted, so the tree reads them again. */
+	foldersChanged = 0;
+
+	private latest = 0;
+
+	/**
+	 * @param types kinds or MIME types the user may choose from; empty for all
+	 */
+	constructor(
+		readonly api: Api,
+		readonly types: string[] = [],
+	) {}
+
+	async start(folder: string): Promise<void> {
+		this.loading = true;
+		this.failure = null;
+		try {
+			this.settings = await this.api.settings();
+		} catch (error) {
+			this.failure = error;
+			this.loading = false;
+
+			return;
+		}
+
+		this.folder = folder;
+		await this.load();
+		// The folder asked for may be gone since.
+		if (this.failure !== null && folder !== '') {
+			await this.open('');
+		}
+	}
+
+	async open(folder: string): Promise<void> {
+		this.folder = folder;
+		this.search = '';
+		this.chosen = [];
+		this.folders = [];
+		this.files = [];
+		await this.load();
+	}
+
+	async load(page = 1): Promise<void> {
+		const ticket = ++this.latest;
+		this.loading = true;
+		this.failure = null;
+		try {
+			const result = await this.api.items({
+				folder: this.folder,
+				search: this.search,
+				type: this.kind === '' ? this.types.join(',') : this.kind,
+				page,
+				...SORTS[this.sort],
+			});
+			// An answer to an older question, such as a search with fewer letters.
+			if (ticket !== this.latest) {
+				return;
+			}
+
+			this.can = result.can;
+			this.folders = result.folders;
+			this.files = page === 1 ? result.files : withoutRepeats([...this.files, ...result.files]);
+			this.total = result.total;
+			this.page = result.page;
+			this.pages = result.pages;
+			this.chosen = this.chosen.map((file) => this.files.find(({ id }) => id === file.id) ?? file);
+		} catch (error) {
+			if (ticket === this.latest) {
+				this.failure = error;
+			}
+		} finally {
+			if (ticket === this.latest) {
+				this.loading = false;
+			}
+		}
+	}
+
+	may(permission: Permission): boolean {
+		return this.can.includes(permission);
+	}
+
+	isEditable(file: MediaFile): boolean {
+		return this.settings?.editable.includes(file.mime) ?? false;
+	}
+
+	isChosen(file: MediaFile): boolean {
+		return this.chosen.some(({ id }) => id === file.id);
+	}
+
+	choose(file: MediaFile): void {
+		this.chosen = [file];
+	}
+
+	toggle(file: MediaFile): void {
+		this.chosen = this.isChosen(file) ? this.chosen.filter(({ id }) => id !== file.id) : [...this.chosen, file];
+	}
+
+	/** From the last chosen file to this one. */
+	chooseRange(file: MediaFile): void {
+		const last = this.chosen.at(-1);
+		const from = this.files.findIndex(({ id }) => id === last?.id);
+		const to = this.files.findIndex(({ id }) => id === file.id);
+		if (from === -1) {
+			this.choose(file);
+
+			return;
+		}
+
+		const range = this.files.slice(Math.min(from, to), Math.max(from, to) + 1);
+		this.chosen = withoutRepeats([...this.chosen, ...range]);
+	}
+
+	clear(): void {
+		this.chosen = [];
+	}
+
+	async createFolder(name: string): Promise<void> {
+		await this.api.createFolder(this.folder, name);
+		this.foldersChanged++;
+		await this.load();
+	}
+
+	async renameFile(file: MediaFile, name: string): Promise<void> {
+		const renamed = (await this.api.rename(file.id, name)) as MediaFile;
+		this.chosen = [renamed];
+		await this.load();
+	}
+
+	async renameFolder(folder: MediaFolder, name: string): Promise<void> {
+		await this.api.rename(folder.id, name);
+		this.foldersChanged++;
+		await this.load();
+	}
+
+	async move(paths: string[], target: string): Promise<void> {
+		await this.api.move(paths, target);
+		await this.afterLeaving(paths);
+	}
+
+	async delete(paths: string[]): Promise<void> {
+		await this.api.delete(paths);
+		await this.afterLeaving(paths);
+	}
+
+	async duplicate(file: MediaFile): Promise<void> {
+		await this.api.copy([file.id], parentOf(file.id));
+		await this.load();
+	}
+
+	async saveDetails(file: MediaFile, alt: string, caption: string): Promise<void> {
+		this.replace(await this.api.saveDetails(file.id, alt, caption));
+	}
+
+	async editImage(file: MediaFile, change: ImageChange): Promise<void> {
+		this.chosen = [await this.api.editImage(file.id, change)];
+		await this.load();
+	}
+
+	/** After an upload: shown at once, and chosen, since that is why it was uploaded. */
+	async show(files: MediaFile[]): Promise<void> {
+		await this.load();
+		this.chosen = files;
+	}
+
+	private async afterLeaving(paths: string[]): Promise<void> {
+		this.chosen = this.chosen.filter(({ id }) => !paths.some((path) => isWithin(id, path)));
+		if (paths.some((path) => !this.files.some(({ id }) => id === path))) {
+			this.foldersChanged++;
+		}
+		await this.load();
+	}
+
+	private replace(file: MediaFile): void {
+		const swap = (old: MediaFile): MediaFile => (old.id === file.id ? file : old);
+		this.files = this.files.map(swap);
+		this.chosen = this.chosen.map(swap);
+	}
+}
+
+function withoutRepeats(files: MediaFile[]): MediaFile[] {
+	return [...new Map(files.map((file) => [file.id, file])).values()];
+}

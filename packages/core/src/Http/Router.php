@@ -39,6 +39,9 @@ use Blockberg\Media\Library\Slug;
  */
 final class Router
 {
+    /** Answered without an action. */
+    public const SCREENS = ['app', 'asset', 'picker.js'];
+
     private const METHODS = [
         'config' => 'GET',
         'items' => 'GET',
@@ -57,6 +60,8 @@ final class Router
     ];
 
     /**
+     * The routes of the API.
+     *
      * @return list<string>
      */
     public static function routes(): array
@@ -66,7 +71,7 @@ final class Router
 
     public static function method(string $route): ?string
     {
-        return self::METHODS[$route] ?? null;
+        return self::METHODS[$route] ?? (in_array($route, self::SCREENS, true) ? 'GET' : null);
     }
 
     public static function action(string $route, Input $input, bool $slugNames = false): Action

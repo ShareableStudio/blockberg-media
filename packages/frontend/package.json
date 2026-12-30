@@ -1,0 +1,33 @@
+{
+  "name": "@blockberg/media-frontend",
+  "description": "Screens and picker of Blockberg Media. Not published: the build is part of blockberg/media.",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Yang <yang@shareable.studio>",
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build && vite build --mode picker",
+    "watch": "vite build --watch",
+    "lint": "eslint . && vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "jsdom": "^31.3.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5"
+  }
+}

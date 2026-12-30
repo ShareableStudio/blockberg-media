@@ -22,6 +22,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 )))->run();
 ```
 
+- [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md)
 - [HTTP API](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/http-api.md)
 - [Security, and the rule nginx needs](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/security.md)
 - [Report a vulnerability](https://github.com/ShareableStudio/blockberg-media/blob/main/SECURITY.md)

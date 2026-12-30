@@ -1,0 +1,285 @@
+<?php
+
+/**
+ * This file is part of Blockberg Media.
+ *
+ * @copyright 2026 Shareable.Studio
+ * @author    Yang <yang@shareable.studio>
+ * @license   MIT (see LICENSE)
+ */
+
+declare(strict_types=1);
+
+namespace Blockberg\Media\Tests\Unit;
+
+use Blockberg\Media\Exception\ImageException;
+use Blockberg\Media\Image\Box;
+use Blockberg\Media\Image\ImageDriver;
+use Blockberg\Media\Image\ImageEdit;
+use Blockberg\Media\Image\JpegMetadata;
+use Blockberg\Media\Tests\Support\Images;
+use Blockberg\Media\Tests\Support\Jpeg;
+use Blockberg\Media\Tests\Support\MediaTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/** The same cases for every driver: the pictures that come out must be the same whichever one a server has. */
+abstract class ImageDriverCases extends MediaTestCase
+{
+    abstract protected function driver(): ImageDriver;
+
+    /** Runs an edit and gives back the bytes of the result. */
+    private function edit(string $source, string $sourceMime, ImageEdit $edit, string $targetMime = 'image/png'): string
+    {
+        $in = $this->base . '/in';
+        $out = $this->base . '/out';
+        file_put_contents($in, $source);
+        $this->driver()->edit($in, $sourceMime, $out, $targetMime, $edit);
+
+        return (string) file_get_contents($out);
+    }
+
+    private function quarters(string $format = 'png'): string
+    {
+        return Images::quarters(80, 40, $format);
+    }
+
+    public function testSupportsTheCommonPictureTypesOnly(): void
+    {
+        foreach (['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as $mime) {
+            self::assertTrue($this->driver()->supports($mime), $mime);
+        }
+        foreach (['text/html', 'image/svg+xml', 'application/pdf', '', 'image/bmp'] as $mime) {
+            self::assertFalse($this->driver()->supports($mime), $mime);
+        }
+    }
+
+    public static function orientations(): iterable
+    {
+        yield 'upright' => [1, 'RG/BY', 80, 40];
+        yield 'mirrored' => [2, 'GR/YB', 80, 40];
+        yield 'upside down' => [3, 'YB/GR', 80, 40];
+        yield 'mirrored upside down' => [4, 'BY/RG', 80, 40];
+        yield 'transposed' => [5, 'RB/GY', 40, 80];
+        yield 'turned a quarter clockwise' => [6, 'BR/YG', 40, 80];
+        yield 'transversed' => [7, 'YG/BR', 40, 80];
+        yield 'turned a quarter anticlockwise' => [8, 'GY/RB', 40, 80];
+    }
+
+    #[DataProvider('orientations')]
+    public function testShowsAJpegUprightAccordingToItsExifOrientation(int $orientation, string $layout, int $width, int $height): void
+    {
+        $source = Jpeg::withSegments($this->quarters('jpeg'), Jpeg::exif($orientation));
+
+        $result = $this->edit($source, 'image/jpeg', new ImageEdit());
+
+        self::assertSame([$width, $height], Images::size($result));
+        self::assertSame($layout, Images::layout($result));
+    }
+
+    #[DataProvider('orientations')]
+    public function testTheEditedJpegHasNoOrientationLeftToApplyAgain(int $orientation): void
+    {
+        $source = Jpeg::withSegments($this->quarters('jpeg'), Jpeg::exif($orientation));
+
+        $result = $this->edit($source, 'image/jpeg', new ImageEdit(), 'image/jpeg');
+
+        self::assertSame(1, JpegMetadata::orientation($result));
+    }
+
+    public static function rotations(): iterable
+    {
+        yield 'a quarter clockwise' => [90, 'BR/YG', 40, 80];
+        yield 'half a turn' => [180, 'YB/GR', 80, 40];
+        yield 'a quarter anticlockwise' => [270, 'GY/RB', 40, 80];
+        yield 'no turn' => [0, 'RG/BY', 80, 40];
+    }
+
+    #[DataProvider('rotations')]
+    public function testRotatesClockwise(int $degrees, string $layout, int $width, int $height): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(rotate: $degrees));
+
+        self::assertSame([$width, $height], Images::size($result));
+        self::assertSame($layout, Images::layout($result));
+    }
+
+    public static function flips(): iterable
+    {
+        yield 'left to right' => [true, false, 'GR/YB'];
+        yield 'top to bottom' => [false, true, 'BY/RG'];
+        yield 'both' => [true, true, 'YB/GR'];
+    }
+
+    #[DataProvider('flips')]
+    public function testFlips(bool $horizontal, bool $vertical, string $layout): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(flipHorizontal: $horizontal, flipVertical: $vertical));
+
+        self::assertSame($layout, Images::layout($result));
+        self::assertSame([80, 40], Images::size($result));
+    }
+
+    public function testTurnsBeforeItMirrors(): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(rotate: 90, flipHorizontal: true));
+
+        // Turned: BR/YG. Mirrored after that: RB/GY.
+        self::assertSame('RB/GY', Images::layout($result));
+    }
+
+    public function testCropsTheTurnedPicture(): void
+    {
+        // After a quarter turn the picture is 40 wide and 80 high with red at the top right.
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(rotate: 90, crop: new Box(20, 0, 20, 40)));
+
+        self::assertSame([20, 40], Images::size($result));
+        self::assertSame('R', Images::colorAt($result, 10, 20));
+        self::assertSame('R', Images::colorAt($result, 2, 2));
+        self::assertSame('R', Images::colorAt($result, 17, 37));
+    }
+
+    public function testCropsAPartOfThePicture(): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(crop: new Box(40, 20, 40, 20)));
+
+        self::assertSame([40, 20], Images::size($result));
+        self::assertSame('Y', Images::colorAt($result, 20, 10));
+        self::assertSame('Y', Images::colorAt($result, 1, 1));
+    }
+
+    public static function outsideBoxes(): iterable
+    {
+        yield 'too wide' => [new Box(0, 0, 81, 40)];
+        yield 'too high' => [new Box(0, 0, 80, 41)];
+        yield 'starts too far right' => [new Box(41, 0, 40, 10)];
+        yield 'starts too far down' => [new Box(0, 31, 10, 10)];
+    }
+
+    #[DataProvider('outsideBoxes')]
+    public function testRefusesAPartOutsideThePicture(Box $box): void
+    {
+        $this->expectException(ImageException::class);
+
+        $this->edit($this->quarters(), 'image/png', new ImageEdit(crop: $box));
+    }
+
+    public function testKeepsThePartExactlyAtTheEdge(): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(crop: new Box(79, 39, 1, 1)));
+
+        self::assertSame([1, 1], Images::size($result));
+    }
+
+    public static function fits(): iterable
+    {
+        yield 'by width' => [new ImageEdit(maxWidth: 40), 40, 20];
+        yield 'by height' => [new ImageEdit(maxHeight: 10), 20, 10];
+        yield 'by the stricter of both' => [new ImageEdit(maxWidth: 40, maxHeight: 40), 40, 20];
+        yield 'by the stricter of both, the other way' => [new ImageEdit(maxWidth: 70, maxHeight: 10), 20, 10];
+        yield 'never enlarged by width' => [new ImageEdit(maxWidth: 400), 80, 40];
+        yield 'never enlarged by height' => [new ImageEdit(maxHeight: 400), 80, 40];
+        yield 'never enlarged by both' => [new ImageEdit(maxWidth: 800, maxHeight: 800), 80, 40];
+        yield 'exactly the size' => [new ImageEdit(maxWidth: 80, maxHeight: 40), 80, 40];
+        yield 'at least one pixel' => [new ImageEdit(maxWidth: 1), 1, 1];
+    }
+
+    #[DataProvider('fits')]
+    public function testMakesThePictureSmallerKeepingTheProportions(ImageEdit $edit, int $width, int $height): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', $edit);
+
+        self::assertSame([$width, $height], Images::size($result));
+    }
+
+    public function testMakesTheCroppedPartSmaller(): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(crop: new Box(0, 0, 40, 20), maxWidth: 20));
+
+        self::assertSame([20, 10], Images::size($result));
+        self::assertSame('R', Images::colorAt($result, 10, 5));
+    }
+
+    public function testSmallerKeepsTheColoursOfTheQuarters(): void
+    {
+        $result = $this->edit($this->quarters(), 'image/png', new ImageEdit(maxWidth: 20));
+
+        self::assertSame('RG/BY', Images::layout($result));
+    }
+
+    public function testKeepsTransparencyInAPng(): void
+    {
+        $result = $this->edit(Images::halfTransparentPng(), 'image/png', new ImageEdit(flipVertical: true));
+
+        $clear = Images::pixel($result, 2, 5);
+        $solid = Images::pixel($result, 17, 5);
+        self::assertGreaterThanOrEqual(120, $clear[3]);
+        self::assertSame([0, 255, 0, 0], $solid);
+    }
+
+    public function testKeepsTransparencyWhenMakingAPngSmallerAndTurningIt(): void
+    {
+        $result = $this->edit(Images::halfTransparentPng(40, 20), 'image/png', new ImageEdit(rotate: 90, maxWidth: 10));
+
+        // Turned a quarter clockwise, the clear left half is at the top.
+        self::assertSame([10, 20], Images::size($result));
+        self::assertGreaterThanOrEqual(100, Images::pixel($result, 5, 2)[3]);
+        self::assertSame(0, Images::pixel($result, 5, 17)[3]);
+    }
+
+    public function testPutsATransparentPictureOnWhiteWhenItBecomesAJpeg(): void
+    {
+        $result = $this->edit(Images::halfTransparentPng(), 'image/png', new ImageEdit(flipVertical: true), 'image/jpeg');
+
+        [$red, $green, $blue] = Images::pixel($result, 2, 5);
+        self::assertGreaterThanOrEqual(240, min($red, $green, $blue));
+    }
+
+    public function testKeepsAGifAsAGifAndAWebpAsAWebp(): void
+    {
+        $gif = $this->edit(Images::gif(8, 4), 'image/gif', new ImageEdit(flipHorizontal: true), 'image/gif');
+        $webp = $this->edit(Images::webp(8, 4), 'image/webp', new ImageEdit(rotate: 90), 'image/webp');
+
+        self::assertSame('image/gif', getimagesizefromstring($gif)['mime']);
+        self::assertSame('image/webp', getimagesizefromstring($webp)['mime']);
+        self::assertSame([4, 8], Images::size($webp));
+    }
+
+    public function testRemovesTheLocationFromAnEditedJpeg(): void
+    {
+        $source = Jpeg::withSegments(Images::jpeg(16, 16), Jpeg::exif(1, true), Jpeg::comment('SECRET-COMMENT'));
+
+        $result = $this->edit($source, 'image/jpeg', new ImageEdit(rotate: 90), 'image/jpeg');
+
+        self::assertStringNotContainsString('SecretCam', $result);
+        self::assertStringNotContainsString('SECRET-COMMENT', $result);
+        self::assertSame([16, 16], Images::size($result));
+    }
+
+    public function testRefusesATypeItCannotWork(): void
+    {
+        $this->expectException(ImageException::class);
+
+        $this->edit('<html></html>', 'text/html', new ImageEdit());
+    }
+
+    public function testRefusesToWriteATypeItCannotWork(): void
+    {
+        $this->expectException(ImageException::class);
+
+        $this->edit(Images::png(), 'image/png', new ImageEdit(), 'image/svg+xml');
+    }
+
+    public function testRefusesAFileThatIsNotThePictureItSays(): void
+    {
+        $this->expectException(ImageException::class);
+
+        $this->edit('this is plain text', 'image/png', new ImageEdit(rotate: 90));
+    }
+
+    public function testRefusesAJpegThatIsReallyAPng(): void
+    {
+        $this->expectException(ImageException::class);
+
+        $this->edit(Images::png(), 'image/jpeg', new ImageEdit(rotate: 90));
+    }
+}

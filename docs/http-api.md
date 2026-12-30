@@ -3,8 +3,9 @@
 One address, with the action in `r`: `media.php?r=items&folder=images`. It needs no rewrite rule.
 
 - A `GET` takes its values from the address. A `POST` takes them as a form or as JSON (`Content-Type:
-  application/json`)
-- Every `POST` needs the token from `config`, in the header `X-CSRF-Token` or the field `_token`
+  application/json`); what is missing there may be in the address, such as `r=upload&folder=images`
+- Every `POST` needs the token from `config`, in the header `X-CSRF-Token` or the field `_token`, not in
+  the address
 - A path is relative to the media folder: `images/cat.jpg`. The media folder itself is empty: `folder=`
 
 | `r` | Method | Values | Permission |
@@ -28,6 +29,9 @@ One address, with the action in `r`: `media.php?r=items&folder=images`. It needs
 - `search` looks in the folders below too
 - `move`, `copy` and `delete` take a list, up to 500. `move` and `copy` ask permission for the source and the target
 - An upload or a copy never replaces a file: it gets a free name, such as `cat-2.jpg`. `move` and `rename` refuse
+- With `slugNames: true` in `Config`, a new name is written for clean addresses: `Ảnh Đẹp.JPG` becomes
+  `anh-dep.jpg`. This is for uploads, new folders and `rename`; existing files keep their names. Read the name from
+  the answer
 - `image/edit` turns, mirrors, crops and makes smaller, in this order. `crop` is `{x, y, width, height}`, measured
   after turning and mirroring
 

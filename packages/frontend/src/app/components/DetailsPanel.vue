@@ -65,7 +65,7 @@ async function save(): Promise<void> {
 <template>
 	<aside ref="panel" class="details" tabindex="-1" :aria-label="file.name">
 		<div class="details-head">
-			<h2>{{ file.name }}</h2>
+			<h2 :title="file.name">{{ file.name }}</h2>
 			<button type="button" class="button is-quiet is-square" :aria-label="t('close')" @click="emit('close')"><AppIcon name="close" /></button>
 		</div>
 		<video v-if="file.type === 'video'" :key="file.url" :src="file.url" controls preload="metadata" />

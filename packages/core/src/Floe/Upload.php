@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Floe;
 
+use Blockberg\Media\Image\ImageInfo;
+
 /** A new file that was checked and is not stored yet. */
 final class Upload
 {
@@ -26,5 +28,12 @@ final class Upload
         public readonly string $mime,
         public readonly string $path,
     ) {
+    }
+
+    /** Whether it is a GIF, WebP or PNG with more than one picture. GD and Imagick would keep only the first. */
+    public function isAnimated(): bool
+    {
+        return in_array($this->mime, ['image/gif', 'image/webp', 'image/png'], true)
+            && ImageInfo::isAnimated((string) file_get_contents($this->path), $this->mime);
     }
 }

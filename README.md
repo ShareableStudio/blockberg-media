@@ -31,6 +31,7 @@ A free file manager and media library for any PHP app. Works with any editor, or
 - No database, no framework, no Node. Packages for Laravel, Symfony and Yii3
 - You decide who may do what, for each action and each folder
 - [Blockberg Floes](#blockberg-floes), our plugins: add your own rules without changing the library
+- [Your own look](docs/theming.md), dark too: colours, font, title and logo, with a few CSS variables
 - Events, an HTTP API, and your own storage when files don't live on the server
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
 
@@ -97,6 +98,7 @@ new Config(
 - [The picker](docs/picker.md) and [text editors](docs/editors.md)
 - [Laravel, Symfony and Yii3](docs/frameworks.md)
 - [Configuration](docs/configuration.md)
+- [Theming](docs/theming.md): your colours, font, title and logo
 - [Blockberg Floes](docs/floes.md): use one, or write your own
 - [HTTP API](docs/http-api.md)
 - [Security, and the rule nginx needs](docs/security.md)

@@ -19,6 +19,12 @@ Not released yet.
 - With GD, a transparent GIF stays transparent when it is edited; it became black
 - A moving PNG can no longer be edited, as a moving GIF or WebP: it would stand still. More moving GIF and WebP files are
   recognised
+- Floes can take part before something is changed: `BeforeDelete`, `BeforeRename`, `BeforeMove` and `BeforeEdit` refuse
+  or have the user asked first, for example when a file is used on a page; `BeforeUpload` refuses. See
+  [Blockberg Floes](docs/floes.md#before-something-is-changed)
+- Deleting a folder that also has files of types the library doesn't show is no longer silent: the user is asked first.
+  **For clients of the HTTP API:** `delete` then answers 409 `needs_confirmation`; send it again with `confirmed: true`
+- The picture editor shows an error itself, where it was hidden behind the editor before
 
 ## 1.0.0
 

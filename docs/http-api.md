@@ -20,12 +20,12 @@ One address, with the action in `r`: `media.php?r=items&folder=images`. It needs
 | `upload` | POST | `folder`, `file` | Upload |
 | `upload-url` | POST | `folder`, `url` | Upload |
 | `folder/create` | POST | `folder`, `name` | CreateFolder |
-| `rename` | POST | `path`, `name` | Rename |
-| `move` | POST | `paths`, `target` | Move |
+| `rename` | POST | `path`, `name`, `confirmed` | Rename |
+| `move` | POST | `paths`, `target`, `confirmed` | Move |
 | `copy` | POST | `paths`, `target` | Copy |
-| `delete` | POST | `paths` | Delete |
+| `delete` | POST | `paths`, `confirmed` | Delete |
 | `details` | POST | `path`, `alt`, `caption` | EditDetails |
-| `image/edit` | POST | `path`, `rotate`, `flipHorizontal`, `flipVertical`, `crop`, `maxWidth`, `maxHeight`, `asCopy` | EditImage |
+| `image/edit` | POST | `path`, `rotate`, `flipHorizontal`, `flipVertical`, `crop`, `maxWidth`, `maxHeight`, `asCopy`, `confirmed` | EditImage |
 
 - `type` is `image`, `video`, `audio`, `document` or a MIME type, separated by commas
 - `search` looks in the folders below too
@@ -58,8 +58,32 @@ the file is renamed or moved.
 | 403 | `access_denied`, `csrf`, `disabled` |
 | 404 | `not_found` |
 | 405 | `method` |
-| 409 | `conflict` |
+| 409 | `conflict`, `refused`, `needs_confirmation` |
 | 413 | `too_large` |
 | 415 | `file_type` |
 | 422 | `invalid_input`, `invalid_path`, `image`, `url_refused` |
 | 500 | `server`; the error log of the server says what happened |
+
+`refused` comes from a [floe](floes.md#before-something-is-changed) of the application. Its `error` is written for the
+user, in the language of the application.
+
+## A question
+
+`rename`, `move`, `delete` and `image/edit` may need the user to agree first. Nothing was changed then, and the answer
+is a 409:
+
+```json
+{ "error": "This has to be confirmed first.", "code": "needs_confirmation", "questions": [
+  { "text": "These pages use it:", "lines": [{ "text": "Home", "url": "/pages/1" }], "button": "Delete it anyway" },
+  { "text": "This also deletes files of types that are not shown here: 2.", "lines": [], "button": null,
+    "code": "hidden_files", "count": 2 }
+] }
+```
+
+Show all of them, then send the same request with `confirmed: true`. It may still be refused.
+
+- All texts are plain text: escape them. `url` is `null`, an http(s) address or a path that starts with `/`
+- `button` is the text of the button to go on, or `null`. With more than one question use your own
+- A question of the library itself has a `code`, so you can say it in your own language. There is one: `hidden_files`,
+  when a folder to delete has `count` files of types the library doesn't show. Files with a name that starts with a dot
+  are not counted

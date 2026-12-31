@@ -32,7 +32,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `csrf` | a token in the PHP session | Your own `Csrf` |
 | `images` | GD, otherwise Imagick | Your own `ImageDriver` |
 | `floes` | none | A list of [Blockberg Floes](floes.md); they run in this order |
-| `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited` |
+| `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited`, after it happened. To take part before, write a [floe](floes.md#before-something-is-changed) |
 
 ## More file types
 

@@ -15,3 +15,8 @@
 *.eot binary
 *.pdf binary
 *.zip binary
+
+# For working on the project, not for users: left out of the source archives GitHub makes for a release
+/.claude export-ignore
+/CLAUDE.md export-ignore
+/AGENTS.md export-ignore

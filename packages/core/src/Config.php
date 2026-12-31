@@ -47,7 +47,7 @@ final class Config
      * @param string                    $url          address of that folder, such as `/uploads`
      * @param Access|\Closure|null      $access       who may do what; a function returns true to allow. Without it
      *                                                everything is refused
-     * @param list<string>|null         $extensions   allowed file types; null for all known ones but SVG
+     * @param list<string>|null         $extensions   allowed file types; null for the usual ones
      * @param bool                      $allowSvg     SVG files are cleaned on upload
      * @param bool                      $allowUrl     upload from a web address
      * @param bool                      $slugNames    new names are written as `anh-dep.jpg`, for clean addresses: on
@@ -63,6 +63,8 @@ final class Config
      * @param ImageDriver|null          $images       instead of GD or Imagick, whichever is there
      * @param EventDispatcherInterface|null $events   receives the events of `Blockberg\Media\Event`
      * @param list<Floe>              $floes      see `Blockberg\Media\Floe`; they run in this order
+     * @param array<int|string, mixed>  $moreTypes    file types allowed beside the others: `['doc', 'zip']`, or a type of
+     *                                                your own, `['dwg' => ['mime' => 'image/vnd.dwg']]`
      */
     public function __construct(
         public readonly string $folder,
@@ -81,6 +83,7 @@ final class Config
         public readonly ?EventDispatcherInterface $events = null,
         bool $slugNames = false,
         array $floes = [],
+        public readonly array $moreTypes = [],
     ) {
         if (preg_match('#^(/|https?://)#i', $url) !== 1) {
             throw new ConfigException(sprintf('The address "%s" has to start with "/", "http://" or "https://".', $url));

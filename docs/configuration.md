@@ -19,7 +19,8 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `folder` | required | Full path of the folder with the files. It is created when it does not exist |
 | `url` | required | Address of that folder: `/uploads` or `https://cdn.example.com/uploads` |
 | `access` | nobody | Who may do what, see below |
-| `extensions` | all known types but SVG | List of allowed file types: `['jpg', 'png', 'pdf']` |
+| `extensions` | the usual types | List of allowed file types: `['jpg', 'png', 'pdf']` |
+| `moreTypes` | none | [Types allowed beside these](#more-file-types), also your own |
 | `allowSvg` | `false` | Allow SVG files; they are cleaned on upload |
 | `allowUrl` | `false` | Allow uploading from a web address. Needs the PHP extension curl |
 | `slugNames` | `false` | Write new names for clean addresses, see below |
@@ -33,8 +34,36 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `floes` | none | A list of [Blockberg Floes](floes.md); they run in this order |
 | `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited` |
 
-Known file types: jpg, jpeg, png, gif, webp, avif, svg, mp4, m4v, webm, mov, mp3, m4a, ogg, wav, pdf, txt, csv, docx,
-xlsx, pptx, odt, ods, odp.
+## More file types
+
+| | |
+|---|---|
+| Allowed by default | jpg, jpeg, png, gif, webp, avif, mp4, m4v, webm, mov, mp3, m4a, ogg, wav, pdf, txt, csv, docx, xlsx, pptx, odt, ods, odp |
+| Known, but off | doc, xls, ppt, rtf, zip, rar, 7z, bmp. Name them in `moreTypes` or `extensions` |
+| SVG | `allowSvg: true` |
+
+```php
+moreTypes: ['doc', 'zip', 'dwg' => ['mime' => 'image/vnd.dwg']],
+```
+
+What is in `moreTypes` is allowed beside the default types, or beside your list in `extensions`. A type the library does
+not know is declared with:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mime` | required | Its MIME type |
+| `detected` | the one in `mime` | List of what PHP's `finfo` may say about the content. It differs between PHP versions |
+| `kind` | `document` | `image`, `video`, `audio` or `document` |
+| `starts` | not checked | List of first bytes, of which the file must have one: `['AC10']`. Required when `detected` has `application/octet-stream`, which is what `finfo` says of everything it does not know |
+
+- In YAML, number the names: `moreTypes: { 0: doc, 1: zip, dwg: { mime: image/vnd.dwg } }`
+- To see what PHP finds: `php -r 'echo (new finfo(FILEINFO_MIME_TYPE))->file("plan.dwg");'`
+- Types that a server or a browser could run, such as `php`, `html`, `xml`, `js` or `css`, can't be declared, neither by
+  extension nor by MIME type. A file of an added type whose content starts with `<` is refused too
+- With `kind` `image`, PHP has to be able to read the size of the picture, because `maxPixels` is checked. If it can't,
+  as with HEIC before PHP 8.5, use `document`
+- A bmp has no thumbnail and can't be edited: the browser shows the file itself
+- Old Office files can hold macros, and archives can hold anything: what is inside is not checked
 
 ## Who may do what
 

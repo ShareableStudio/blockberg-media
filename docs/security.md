@@ -43,6 +43,10 @@ The headers for SVG files need `mod_headers`. Caddy and IIS don't read `.htacces
 - `access` returns `true` to allow; anything else refuses. For an action on a folder it is asked about the folder, not
   about everything in it: who may copy, move or rename `open` can then read `open/private` under its new name. Refuse
   these on the folders above a closed one too, or use two libraries
+- Copying, moving and renaming also ask for `View` of the item: who can't see a file can't copy it to a place where he
+  can
+- A `.htaccess` you put in a folder is not copied with it, and a copied file leaves it behind. Close a folder with
+  `access` too, not only in the web server
 - Thumbnails, alt texts and captions are in `.blockberg` inside the media folder. To keep them away from the web
   server, set `dataFolder` to a folder outside it
 - Location data is removed from JPEG only, not from PNG, WebP, AVIF or video

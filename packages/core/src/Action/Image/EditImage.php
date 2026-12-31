@@ -44,7 +44,7 @@ final class EditImage implements Action
         $needs = [[Permission::EditImage, $this->file]];
 
         return $this->asCopy
-            ? [...$needs, [Permission::Copy, $this->file], [Permission::Copy, $this->file->parent()]]
+            ? [...$needs, [Permission::View, $this->file], [Permission::Copy, $this->file], [Permission::Copy, $this->file->parent()]]
             : $needs;
     }
 

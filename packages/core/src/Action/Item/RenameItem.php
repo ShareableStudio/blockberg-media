@@ -41,7 +41,7 @@ final class RenameItem implements Action
 
     public function needs(): array
     {
-        return [[Permission::Rename, $this->path], [Permission::Rename, $this->to]];
+        return [[Permission::View, $this->path], [Permission::Rename, $this->path], [Permission::Rename, $this->to]];
     }
 
     public function run(Services $services): MediaFile|MediaFolder

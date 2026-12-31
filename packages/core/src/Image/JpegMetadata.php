@@ -101,6 +101,11 @@ final class JpegMetadata
             if ($marker === 0xD9) {
                 return;
             }
+            // These have no length. PHP reads one all the same and skips what follows, where the program that draws
+            // the picture finds another one, of any size.
+            if ($marker < 0xC0 || ($marker >= 0xD0 && $marker <= 0xD8)) {
+                break;
+            }
 
             $end = $position + 2 + self::number($jpeg, $position + 2, 2, false);
             if ($end < $position + 4 || $end > $length) {

@@ -66,7 +66,7 @@ final class SvgSanitizer
     public static function clean(string $svg): string
     {
         // Other encodings could hide markup from this check and show it to a browser.
-        if (!mb_check_encoding($svg, 'UTF-8') || preg_match('/^\s*(\xEF\xBB\xBF)?\s*<\?xml[^>]*encoding\s*=\s*["\'](?!utf-?8["\'])/i', $svg) === 1) {
+        if (!mb_check_encoding($svg, 'UTF-8') || preg_match('/^\s*+(\xEF\xBB\xBF)?+\s*+<\?xml[^>]*encoding\s*+=\s*+["\'](?!utf-?8["\'])/i', $svg) !== 0) {
             throw new FileTypeException('The SVG file has to be in UTF-8.');
         }
 
@@ -163,14 +163,17 @@ final class SvgSanitizer
         return $style->firstElementChild === null && self::isSafeCss($style->textContent);
     }
 
-    /** CSS that loads nothing. A backslash could write a forbidden word in another way. */
+    /**
+     * CSS that loads nothing. A backslash could write a forbidden word in another way. A check that fails, because the
+     * text is too much for it, refuses.
+     */
     private static function isSafeCss(string $css): bool
     {
-        if (preg_match('/\\\\|@import|@font-face|@namespace|expression\s*\(|javascript:|-moz-binding|behavior\s*:|image-set|src\s*\(|<|\/\*/i', $css) === 1) {
+        if (preg_match('/\\\\|@import|@font-face|@namespace|expression\s*\(|javascript:|-moz-binding|behavior\s*:|image-set|src\s*\(|<|\/\*/i', $css) !== 0) {
             return false;
         }
 
         // url(#name) points into the file itself.
-        return preg_match('/url\s*\((?!\s*["\']?\s*#)/i', $css) !== 1;
+        return preg_match('/url\s*+\((?!\s*+["\']?+\s*+#)/i', $css) === 0;
     }
 }

@@ -22,7 +22,7 @@ use Blockberg\Media\Library\Services;
 use Blockberg\Media\Storage\StoragePath;
 
 /**
- * A copy gets a free name, so copying into the same folder works too.
+ * A copy gets a free name, so copying into the same folder works too. Who can't see an item can't copy it to where he can.
  *
  * @internal
  */
@@ -42,7 +42,7 @@ final class CopyItems implements Action
 
     public function needs(): array
     {
-        return [...$this->selection->needs(Permission::Copy), [Permission::Copy, $this->target]];
+        return [...$this->selection->needs(Permission::View), ...$this->selection->needs(Permission::Copy), [Permission::Copy, $this->target]];
     }
 
     /**

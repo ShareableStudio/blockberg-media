@@ -39,7 +39,7 @@ final class MoveItems implements Action
 
     public function needs(): array
     {
-        return [...$this->selection->needs(Permission::Move), [Permission::Move, $this->target]];
+        return [...$this->selection->needs(Permission::View), ...$this->selection->needs(Permission::Move), [Permission::Move, $this->target]];
     }
 
     /**

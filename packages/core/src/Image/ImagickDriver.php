@@ -25,6 +25,8 @@ final class ImagickDriver implements ImageDriver
         'image/webp' => 'WEBP',
     ];
 
+    private const LIMITED = [\Imagick::RESOURCETYPE_MEMORY, \Imagick::RESOURCETYPE_MAP, \Imagick::RESOURCETYPE_AREA, \Imagick::RESOURCETYPE_DISK];
+
     public static function isAvailable(): bool
     {
         return extension_loaded('imagick');
@@ -41,6 +43,7 @@ final class ImagickDriver implements ImageDriver
             throw new ImageException('This kind of picture can\'t be changed on this server.');
         }
 
+        $limits = $this->limitMemory($source);
         $image = new \Imagick();
         try {
             // The format is named, so ImageMagick never guesses it and never starts one of its helper programs.
@@ -65,7 +68,36 @@ final class ImagickDriver implements ImageDriver
             throw new ImageException('The picture can\'t be read or changed.', 0, $error);
         } finally {
             $image->clear();
+            foreach ($limits as $resource => $limit) {
+                \Imagick::setResourceLimit($resource, $limit);
+            }
         }
+    }
+
+    /**
+     * Gives ImageMagick what a picture of the stated size needs, and no more: a GIF can hold a larger picture than it
+     * says, and all pictures of a moving WebP are read, not only the first. PHP's `memory_limit` doesn't count here.
+     *
+     * @return array<int, int> the limits before
+     */
+    private function limitMemory(string $source): array
+    {
+        $size = @getimagesize($source);
+        if ($size === false) {
+            throw new ImageException('The picture can\'t be read.');
+        }
+
+        // 16 bytes for a pixel, and room for the picture, a turned one and the result.
+        $memory = $size[0] * $size[1] * 16 * 3 + 64 * 1024 * 1024;
+        $before = [];
+        foreach (self::LIMITED as $resource) {
+            $limit = \Imagick::getResourceLimit($resource);
+            // "No limit" comes as a number too large for an int.
+            $before[$resource] = $limit >= PHP_INT_MAX ? PHP_INT_MAX : (int) $limit;
+            \Imagick::setResourceLimit($resource, $resource === \Imagick::RESOURCETYPE_DISK ? 0 : min($memory, $before[$resource]));
+        }
+
+        return $before;
     }
 
     private function apply(\Imagick $image, int $orientation, ImageEdit $edit): void

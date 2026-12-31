@@ -9,37 +9,40 @@ This file is part of Blockberg Media.
 <script setup lang="ts">
 import { ref, useId } from 'vue';
 import type { MediaFolder } from '../../core/types';
+import type { Action } from '../actions';
 import { useMedia } from '../context';
+import ActionButton from './ActionButton.vue';
 import AppIcon from './AppIcon.vue';
 
-defineProps<{ folder: MediaFolder }>();
-const emit = defineEmits<{ open: []; rename: []; move: []; delete: [] }>();
+defineProps<{ folder: MediaFolder; actions: Action[] }>();
+const emit = defineEmits<{ open: []; menu: [event: MouseEvent] }>();
+/** Known outside, so that only one menu is open at a time. */
+const isOpen = defineModel<boolean>('expanded', { required: true });
 
-const { library, t } = useMedia();
+const { t } = useMedia();
 const card = ref<HTMLElement>();
-const isOpen = ref(false);
 const menu = useId();
 
-function run(action: () => void): void {
+function run(action: Action): void {
 	isOpen.value = false;
-	action();
+	action.run?.();
 }
 
 function closeWhenLeft(event: FocusEvent): void {
-	if (!card.value?.contains(event.relatedTarget as Node | null)) {
+	if (isOpen.value && !card.value?.contains(event.relatedTarget as Node | null)) {
 		isOpen.value = false;
 	}
 }
 </script>
 
 <template>
-	<div ref="card" class="folder" @focusout="closeWhenLeft" @keydown.esc.stop="isOpen = false">
+	<div ref="card" class="folder" @focusout="closeWhenLeft" @keydown.esc.stop="isOpen = false" @contextmenu="emit('menu', $event)">
 		<button type="button" class="folder-open" @click="emit('open')">
 			<AppIcon name="folder" />
 			<span>{{ folder.name }}</span>
 		</button>
 		<button
-			v-if="library.may('Rename') || library.may('Move') || library.may('Delete')"
+			v-if="actions.length > 0"
 			type="button"
 			class="folder-more"
 			:aria-label="t('actions', { name: folder.name })"
@@ -50,9 +53,7 @@ function closeWhenLeft(event: FocusEvent): void {
 			<AppIcon name="more" />
 		</button>
 		<div v-if="isOpen" :id="menu" class="menu">
-			<button v-if="library.may('Rename')" type="button" @click="run(() => emit('rename'))"><AppIcon name="rename" />{{ t('rename') }}</button>
-			<button v-if="library.may('Move')" type="button" @click="run(() => emit('move'))"><AppIcon name="move" />{{ t('move') }}</button>
-			<button v-if="library.may('Delete')" type="button" @click="run(() => emit('delete'))"><AppIcon name="delete" />{{ t('delete') }}</button>
+			<ActionButton v-for="action in actions" :key="action.text" :action="action" @click="run(action)" />
 		</div>
 	</div>
 </template>

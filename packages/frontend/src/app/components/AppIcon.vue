@@ -6,7 +6,7 @@ This file is part of Blockberg Media.
 @link      https://blockberg.dev
 @license   MIT (see LICENSE)
 -->
-<script setup lang="ts">
+<script lang="ts">
 const SHAPES = {
 	image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
 	video: 'M3 6h13v12H3zM16 11l5-3v8l-5-3',
@@ -25,6 +25,7 @@ const SHAPES = {
 	arrow: 'M9 6l6 6-6 6',
 	down: 'M6 9l6 6 6-6',
 	more: 'M5 12h.01M12 12h.01M19 12h.01',
+	info: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18M12 11v5M12 8h.01',
 	menu: 'M4 7h16M4 12h16M4 17h16',
 	crop: 'M7 2v15h15M2 7h15v15',
 	turnRight: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
@@ -38,7 +39,11 @@ const SHAPES = {
 	delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
 } as const;
 
-defineProps<{ name: keyof typeof SHAPES }>();
+export type IconName = keyof typeof SHAPES;
+</script>
+
+<script setup lang="ts">
+defineProps<{ name: IconName }>();
 </script>
 
 <template>

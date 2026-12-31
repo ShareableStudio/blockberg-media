@@ -20,7 +20,7 @@ export type Task =
 	| { type: 'create' }
 	| { type: 'address' }
 	| { type: 'rename'; file: MediaFile }
-	| { type: 'renameFolder'; folder: MediaFolder }
+	| { type: 'renameFolder'; folder: Pick<MediaFolder, 'id' | 'name'> }
 	| { type: 'move'; paths: string[] }
 	| { type: 'delete'; paths: string[]; name: string; isFolder: boolean };
 

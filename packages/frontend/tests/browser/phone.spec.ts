@@ -280,6 +280,47 @@ test('does not open the details when the tick box of a file is touched', async (
 	await expect(screens.details).toBeVisible();
 });
 
+/** What a phone sends for a finger that is held on an item. */
+async function holdFinger(item: Locator): Promise<void> {
+	await item.evaluate((element) => {
+		const { x, y } = element.getBoundingClientRect();
+		element.dispatchEvent(new PointerEvent('contextmenu', { pointerType: 'touch', bubbles: true, cancelable: true, clientX: x + 20, clientY: y + 20 }));
+	});
+}
+
+test('keeps several ticked files when a finger is held on another one, and works on that alone', async ({ page, lib, disk }) => {
+	disk.put('a.png', solid(8, 8)).put('b.png', solid(8, 8)).put('c.png', solid(8, 8));
+	const screens = await openLibrary(page, lib);
+	await screens.tile('a.png').locator('.tile-box').tap();
+	await screens.tile('b.png').locator('.tile-box').tap();
+
+	await holdFinger(screens.tile('c.png'));
+
+	await expect(page.getByRole('menu')).toHaveAccessibleName('Actions for c.png');
+	await expect(screens.tile('c.png')).toHaveClass(/has-menu/);
+	await expect(page.locator('.foot')).toContainText('2 chosen');
+	await page.getByRole('menuitem', { name: 'Delete' }).tap();
+	await screens.button('Delete').tap();
+	await expect(screens.tile('c.png')).toHaveCount(0);
+	await expect(page.locator('.foot')).toContainText('2 chosen');
+	expect(disk.list()).toEqual(['a.png', 'b.png']);
+});
+
+test('chooses the file a finger is held on when only one other is ticked, without the details', async ({ page, lib, disk }) => {
+	disk.put('a.png', solid(8, 8)).put('b.png', solid(8, 8));
+	const screens = await openLibrary(page, lib);
+	await screens.tile('a.png').locator('.tile-box').tap();
+
+	await holdFinger(screens.tile('b.png'));
+
+	await expect(page.getByRole('menu')).toBeVisible();
+	await expect(screens.tile('b.png')).toHaveAttribute('aria-selected', 'true');
+	await expect(screens.tile('a.png')).toHaveAttribute('aria-selected', 'false');
+	await expect(screens.details).toHaveCount(0);
+	await page.getByRole('menuitem', { name: 'Information' }).tap();
+	await expect(screens.details).toBeVisible();
+});
+
 test('keeps no place for the details, which lie over the files', async ({ page, lib, disk }) => {
 	disk.put('cat.png', quarters(60, 40));
 	const screens = await openLibrary(page, lib);

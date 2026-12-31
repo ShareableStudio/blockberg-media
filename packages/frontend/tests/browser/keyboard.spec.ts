@@ -160,6 +160,27 @@ test('asks again when the Delete key comes right after the dialog was closed', a
 	expect(disk.list()).toHaveLength(5);
 });
 
+test('opens the picture editor again when Enter comes right after it was closed', async ({ page, lib, disk }) => {
+	seed(disk);
+	const screens = await openLibrary(page, lib);
+	await focusFirstTile(page, screens);
+	await page.keyboard.press('Enter');
+	await expect(screens.dialog).toHaveClass(/editor/);
+
+	await screens.button('Cancel').evaluate((cancel: HTMLElement) => {
+		cancel.click();
+		document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+	});
+
+	await expect(screens.dialog).toHaveClass(/editor/);
+	// Not only for the moment until the browser tells that the first one was closed.
+	await page.waitForTimeout(200);
+	await expect(screens.dialog).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(screens.dialog).toHaveCount(0);
+	expect(await focusedTile(page)).toBe('a.png');
+});
+
 test('does nothing on the Delete key when nothing is chosen', async ({ page, lib, disk }) => {
 	seed(disk);
 	const screens = await openLibrary(page, lib);

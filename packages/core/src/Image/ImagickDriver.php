@@ -27,6 +27,9 @@ final class ImagickDriver implements ImageDriver
 
     private const LIMITED = [\Imagick::RESOURCETYPE_MEMORY, \Imagick::RESOURCETYPE_MAP, \Imagick::RESOURCETYPE_AREA, \Imagick::RESOURCETYPE_DISK];
 
+    /** What ImageMagick keeps for a picture of a moving WebP besides its pixels: about 45 KB, measured. */
+    private const BYTES_PER_FRAME = 64 * 1024;
+
     public static function isAvailable(): bool
     {
         return extension_loaded('imagick');
@@ -43,7 +46,7 @@ final class ImagickDriver implements ImageDriver
             throw new ImageException('This kind of picture can\'t be changed on this server.');
         }
 
-        $limits = $this->limitMemory($source);
+        $limits = $this->limitMemory($source, $sourceMime);
         $image = new \Imagick();
         try {
             // The format is named, so ImageMagick never guesses it and never starts one of its helper programs.
@@ -76,11 +79,14 @@ final class ImagickDriver implements ImageDriver
 
     /**
      * Gives ImageMagick what a picture of the stated size needs, and no more: a GIF can hold a larger picture than it
-     * says, and all pictures of a moving WebP are read, not only the first. PHP's `memory_limit` doesn't count here.
+     * says. PHP's `memory_limit` doesn't count here.
+     *
+     * ImageMagick 7 reads all pictures of a moving WebP, not only the first, and some of what it keeps for each counts
+     * for no limit. So a file with more of them than fit is refused before it is read.
      *
      * @return array<int, int> the limits before
      */
-    private function limitMemory(string $source): array
+    private function limitMemory(string $source, string $mime): array
     {
         $size = @getimagesize($source);
         if ($size === false) {
@@ -89,6 +95,11 @@ final class ImagickDriver implements ImageDriver
 
         // 16 bytes for a pixel, and room for the picture, a turned one and the result.
         $memory = $size[0] * $size[1] * 16 * 3 + 64 * 1024 * 1024;
+        $most = intdiv($memory, $size[0] * $size[1] * 16 + self::BYTES_PER_FRAME);
+        if ($mime === 'image/webp' && $this->hasMoreFrames($source, $most)) {
+            throw new ImageException('This moving picture has too many pictures in it.');
+        }
+
         $before = [];
         foreach (self::LIMITED as $resource) {
             $limit = \Imagick::getResourceLimit($resource);
@@ -98,6 +109,32 @@ final class ImagickDriver implements ImageDriver
         }
 
         return $before;
+    }
+
+    /** Whether a moving WebP has more pictures than this. Reads the headers of its parts only. */
+    private function hasMoreFrames(string $source, int $most): bool
+    {
+        $file = fopen($source, 'rb');
+        if ($file === false) {
+            throw new ImageException('The picture can\'t be read.');
+        }
+
+        try {
+            // "RIFF", the size and "WEBP", then parts: a name of four letters, the size and as many bytes, made even.
+            fseek($file, 12);
+            $frames = 0;
+            while (strlen($header = (string) fread($file, 8)) === 8) {
+                if (str_starts_with($header, 'ANMF') && ++$frames > $most) {
+                    return true;
+                }
+                $length = unpack('V', $header, 4)[1];
+                fseek($file, $length + $length % 2, SEEK_CUR);
+            }
+
+            return false;
+        } finally {
+            fclose($file);
+        }
     }
 
     private function apply(\Imagick $image, int $orientation, ImageEdit $edit): void

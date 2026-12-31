@@ -49,6 +49,8 @@ The headers for SVG files need `mod_headers`. Caddy and IIS don't read `.htacces
   `access` too, not only in the web server
 - Thumbnails, alt texts and captions are in `.blockberg` inside the media folder. To keep them away from the web
   server, set `dataFolder` to a folder outside it
+- With Imagick, a moving WebP with many pictures in it gets no thumbnail: reading them all would fill the memory of the
+  server
 - Location data is removed from JPEG only, not from PNG, WebP, AVIF or video
 - `allowUrl` can't know the public address of a server behind a router (NAT) or a load balancer. Pages that are open
   only to that address should ask for a password

@@ -17,6 +17,7 @@ use Blockberg\Media\Exception\ImageException;
 use Blockberg\Media\Image\ImageEdit;
 use Blockberg\Media\Image\ImagickDriver;
 use Blockberg\Media\Tests\Support\Images;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
@@ -175,35 +176,135 @@ final class ImagickLimitsTest extends TestCase
     }
 
     /**
-     * ImageMagick 7 decodes every picture of a moving WebP even when the driver asks for the first, so a long one fills
-     * its memory. Version 6 decodes only the one asked for: its peak memory stays flat (measured: about 130 MB for 700
-     * frames of 128 x 128, 192 x 192 and 256 x 256 alike), so there is nothing to refuse.
+     * A moving WebP built part by part, so that a test can name the number of frames, and cut or damage the parts: a
+     * canvas of 1 x 1, and as many frames as asked, each the same tiny picture.
+     *
+     * @param string $beforeFrames parts to put between the header of the animation and the frames
      */
-    private function readsEveryPictureOfAMovingWebp(): bool
+    private static function movingWebp(int $frames, string $beforeFrames = ''): string
     {
-        return \Imagick::getVersion()['versionNumber'] >= 0x700;
+        $part = static fn (string $name, string $payload): string => $name . pack('V', strlen($payload)) . $payload . (strlen($payload) % 2 === 1 ? "\0" : '');
+        // The picture of a frame: the part of a still 1 x 1 WebP that holds the pixels.
+        $picture = substr(Images::webp(1, 1), 12);
+        $frame = $part('ANMF', "\0\0\0" . "\0\0\0" . "\0\0\0" . "\0\0\0" . "\x0A\0\0" . "\0" . $picture);
+        $parts = $part('VP8X', "\x02\0\0\0" . "\0\0\0" . "\0\0\0")
+            . $part('ANIM', "\xFF\xFF\xFF\xFF" . "\0\0")
+            . $beforeFrames
+            . str_repeat($frame, $frames);
+
+        return 'RIFF' . pack('V', 4 + strlen($parts)) . 'WEBP' . $parts;
     }
 
-    public function testRefusesAMovingWebpWithManyFrames(): void
+    /**
+     * What the driver lets a moving WebP of a 1 x 1 canvas have: (1 x 1 x 16 x 3 + 64 MB) / (16 bytes + 64 KB).
+     * The number follows from the formula in ImagickDriver; if that changes, so does this.
+     */
+    private const MOST_FRAMES = 1023;
+
+    public static function movingWebpsWithTooManyFrames(): iterable
+    {
+        yield 'one frame over the most' => [self::MOST_FRAMES + 1, ''];
+        yield 'twenty thousand tiny frames' => [20_000, ''];
+        yield 'a part of odd length before the frames' => [self::MOST_FRAMES + 1, "JUNK\x03\0\0\0abc\0"];
+    }
+
+    #[DataProvider('movingWebpsWithTooManyFrames')]
+    public function testRefusesAMovingWebpWithTooManyFramesAndWritesNothing(int $frames, string $before): void
     {
         $this->skipUnlessSupported('image/webp');
-        $readsAll = $this->readsEveryPictureOfAMovingWebp();
+        $source = $this->file(self::movingWebp($frames, $before));
+        self::assertSame([1, 1], array_slice((array) getimagesize($source), 0, 2), 'The fixture is not a moving WebP of 1 x 1.');
+        $target = $this->target();
+
+        $start = hrtime(true);
+        try {
+            $this->driver->edit($source, 'image/webp', $target, 'image/webp', new ImageEdit(rotate: 90));
+            self::fail('A moving picture with ' . $frames . ' pictures was read.');
+        } catch (ImageException) {
+            self::assertLessThan(2.0, (hrtime(true) - $start) / 1e9, 'The refusal was not quick.');
+        }
+
+        self::assertSame(0, filesize($target), 'A result was written.');
+    }
+
+    public static function movingWebpsWithFewEnoughFrames(): iterable
+    {
+        yield 'three frames' => [3, ''];
+        yield 'one frame under the most' => [self::MOST_FRAMES - 1, ''];
+        yield 'the most' => [self::MOST_FRAMES, ''];
+        yield 'a part of odd length before the frames' => [3, "JUNK\x03\0\0\0abc\0"];
+    }
+
+    #[DataProvider('movingWebpsWithFewEnoughFrames')]
+    public function testStillGivesAPictureOfAMovingWebpWithFewEnoughFrames(int $frames, string $before): void
+    {
+        $this->skipUnlessSupported('image/webp');
+        $source = $this->file(self::movingWebp($frames, $before));
+        $target = $this->target();
+
+        $this->driver->edit($source, 'image/webp', $target, 'image/webp', new ImageEdit(rotate: 90));
+
+        self::assertSame([1, 1], array_slice((array) getimagesize($target), 0, 2));
+    }
+
+    public static function damagedMovingWebps(): iterable
+    {
+        $whole = self::movingWebp(5);
+        yield 'cut in the middle of a part' => [substr($whole, 0, 100)];
+        yield 'cut in the middle of the header of a part' => [substr($whole, 0, 12 + 18 + 14 + 4)];
+        yield 'cut after the header of the animation' => [substr($whole, 0, 12 + 18 + 14)];
+        yield 'a part whose size says 4 GB' => [substr($whole, 0, 12 + 18 + 14) . 'ANMF' . "\xFF\xFF\xFF\xFF" . substr($whole, 12 + 18 + 14 + 8)];
+        yield 'a part whose size says 4 GB, many frames behind it' => [substr($whole, 0, 12 + 18 + 14) . 'JUNK' . "\xFF\xFF\xFF\xFF" . substr(self::movingWebp(3000), 12 + 18 + 14)];
+        yield 'a part whose size says zero' => [substr($whole, 0, 12 + 18 + 14) . 'ANMF' . "\0\0\0\0" . substr($whole, 12 + 18 + 14 + 8)];
+    }
+
+    #[DataProvider('damagedMovingWebps')]
+    public function testADamagedMovingWebpIsRefusedQuicklyWithoutCrashing(string $bytes): void
+    {
+        $this->skipUnlessSupported('image/webp');
+        $source = $this->file($bytes);
+        $target = $this->target();
+
+        $start = hrtime(true);
+        try {
+            $this->driver->edit($source, 'image/webp', $target, 'image/webp', new ImageEdit(rotate: 90));
+            self::fail('A damaged file gave a picture.');
+        } catch (ImageException) {
+            self::assertLessThan(2.0, (hrtime(true) - $start) / 1e9);
+        }
+
+        self::assertSame(0, filesize($target), 'A result was written.');
+    }
+
+    public function testRefusesALongMovingWebpMadeOfBigFramesToo(): void
+    {
+        $this->skipUnlessSupported('image/webp');
         // 700 frames of 192 x 192: 206 MB at 8 bytes a pixel, 413 MB at 16, against a limit of about 65 MB.
         $source = $this->file($this->animatedWebp(700, 192));
         self::assertSame([192, 192], array_slice((array) getimagesize($source), 0, 2), 'The fixture is not a moving WebP of 192 x 192.');
         $target = $this->target();
-        $edit = new ImageEdit(maxWidth: 64, maxHeight: 64);
 
-        if ($readsAll) {
-            $this->expectException(ImageException::class);
-            $this->driver->edit($source, 'image/webp', $target, 'image/webp', $edit);
-
-            return;
+        try {
+            $this->driver->edit($source, 'image/webp', $target, 'image/webp', new ImageEdit(maxWidth: 64, maxHeight: 64));
+            self::fail('700 pictures of 192 x 192 were read.');
+        } catch (ImageException) {
+            self::assertSame(0, filesize($target), 'A result was written.');
         }
+    }
 
-        // Nothing to refuse: only the first picture is read, so the memory used does not grow with the frames.
-        $this->driver->edit($source, 'image/webp', $target, 'image/webp', $edit);
-        self::assertSame([64, 64], array_slice((array) getimagesize($target), 0, 2));
+    #[RunInSeparateProcess]
+    public function testLimitsAreBackWhereTheyWereAfterARefusalForTooManyFrames(): void
+    {
+        $this->skipUnlessSupported('image/webp');
+        $before = self::limits();
+        $source = $this->file(self::movingWebp(20_000));
+
+        try {
+            $this->driver->edit($source, 'image/webp', $this->target(), 'image/webp', new ImageEdit(rotate: 90));
+            self::fail('The picture was not refused.');
+        } catch (ImageException) {
+            self::assertSame($before, self::limits());
+        }
     }
 
     #[RunInSeparateProcess]

@@ -856,7 +856,8 @@ test.describe('within the window', () => {
 		await page.mouse.click(last.x, last.y, RIGHT);
 		const box = await boxOf(menu(page));
 		expect(last.x + box.width).toBeGreaterThan(892);
-		expect(Math.abs(box.x + box.width - last.x)).toBeLessThanOrEqual(1);
+		// The pointer is given in whole pixels, and the width of the menu is rounded: less than 1 and at most 0.5.
+		expect(Math.abs(box.x + box.width - last.x)).toBeLessThanOrEqual(1.5);
 	});
 
 	/** Right-clicks on whatever lies nearest to each edge and corner. */

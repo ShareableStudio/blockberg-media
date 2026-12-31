@@ -24,8 +24,6 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class AppPage
 {
-    private const LOCALES = ['en', 'vi'];
-
     /** What the page itself reads from its address; the rest belongs to the application and stays. */
     private const OWN_VALUES = ['r', 'locale', 'picker', 'name', 'v'];
 
@@ -47,7 +45,7 @@ final class AppPage
      */
     public function show(array $query): ResponseInterface
     {
-        $locale = $this->locale ?? (in_array($query['locale'] ?? null, self::LOCALES, true) ? $query['locale'] : '');
+        $locale = $this->locale ?? (in_array($query['locale'] ?? null, Config::LOCALES, true) ? $query['locale'] : '');
         $styles = array_map(static fn (string $style): string => '<link rel="stylesheet" href="' . self::escape($style) . '">', $this->styles);
 
         return $this->page(200, $locale, sprintf(

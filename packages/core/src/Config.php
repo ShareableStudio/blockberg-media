@@ -32,7 +32,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final class Config
 {
-    private const LOCALES = ['en', 'vi'];
+    /**
+     * The languages of the screens.
+     *
+     * @internal
+     */
+    public const LOCALES = ['en', 'vi'];
 
     public readonly string $url;
     public readonly Access $access;

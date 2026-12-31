@@ -4,6 +4,7 @@ A free file manager and media library for any PHP app. Works with any editor, or
 
 - Folders, search, upload by dropping, alt texts, and a picture editor: crop, turn, mirror, make smaller
 - A picker for your forms and for TinyMCE, CKEditor and Tiptap
+- Floes, the plugins of Blockberg: add your own rules without changing the library
 - No database, no framework, no Node. Packages for Laravel, Symfony and Yii3
 - In English and Vietnamese, on a phone too
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
@@ -29,10 +30,27 @@ use Blockberg\Media\{Config, MediaLibrary};
 <script src="media.php?r=picker.js"></script>
 ```
 
+## Floes
+
+A floe is a plugin of Blockberg: a piece of ice next to the big one. `SlugNames` comes with the library and turns
+`Ảnh Đẹp.JPG` into `anh-dep.jpg`:
+
+```php
+use Blockberg\Media\Floe\SlugNames;
+
+new Config(
+    // ...
+    floes: [new SlugNames()],
+);
+```
+
+## Documentation
+
 - [Getting started](docs/getting-started.md), also on XAMPP without Composer
 - [The picker](docs/picker.md) and [text editors](docs/editors.md)
 - [Laravel, Symfony and Yii3](docs/frameworks.md)
-- [Configuration](docs/configuration.md) and [floes](docs/floes.md)
+- [Configuration](docs/configuration.md)
+- [Floes](docs/floes.md): use one, or write your own
 - [HTTP API](docs/http-api.md)
 - [Security, and the rule nginx needs](docs/security.md)
 - [Report a vulnerability](SECURITY.md)

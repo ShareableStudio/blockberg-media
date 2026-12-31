@@ -4,6 +4,7 @@ A free file manager and media library for any PHP app. Works with any editor, or
 
 - Folders, search, upload by dropping, alt texts, and a picture editor: crop, turn, mirror, make smaller
 - A picker for your forms and for TinyMCE, CKEditor and Tiptap
+- Floes, the plugins of Blockberg: add your own rules without changing the library
 - No database, no framework, no Node. Packages for Laravel, Symfony and Yii3
 - In English and Vietnamese, on a phone too
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
@@ -29,10 +30,27 @@ use Blockberg\Media\{Config, MediaLibrary};
 <script src="media.php?r=picker.js"></script>
 ```
 
+## Floes
+
+A floe is a plugin of Blockberg: a piece of ice next to the big one. `SlugNames` comes with the library and turns
+`Ảnh Đẹp.JPG` into `anh-dep.jpg`:
+
+```php
+use Blockberg\Media\Floe\SlugNames;
+
+new Config(
+    // ...
+    floes: [new SlugNames()],
+);
+```
+
+## Documentation
+
 - [Getting started](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/getting-started.md), also on XAMPP without Composer
 - [The picker](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/picker.md) and [text editors](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/editors.md)
 - [Laravel, Symfony and Yii3](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/frameworks.md)
-- [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md) and [floes](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/floes.md)
+- [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md)
+- [Floes](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/floes.md): use one, or write your own
 - [HTTP API](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/http-api.md)
 - [Security, and the rule nginx needs](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/security.md)
 - [Report a vulnerability](https://github.com/ShareableStudio/blockberg-media/blob/main/SECURITY.md)

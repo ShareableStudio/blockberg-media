@@ -199,6 +199,7 @@ final class AppPageTest extends MediaTestCase
             'default-src' => "'none'",
             'script-src' => "'self'",
             'style-src' => "'self'",
+            'font-src' => "'self'",
             'connect-src' => "'self'",
             'img-src' => "'self' blob: data:",
             'media-src' => "'self'",
@@ -261,7 +262,7 @@ final class AppPageTest extends MediaTestCase
         self::assertSame("'none'", $policy['default-src']);
         self::assertSame("'self'", $policy['frame-ancestors']);
         self::assertSame("'self'", $policy['connect-src']);
-        self::assertCount(9, $policy, 'No directive was added.');
+        self::assertCount(10, $policy, 'No directive was added.');
         self::assertStringNotContainsString('*', $response->getHeaderLine('Content-Security-Policy'));
         self::assertSame([], $response->getHeader('X-Evil'));
         self::assertStringNotContainsString('evil', $response->getHeaderLine('Content-Security-Policy'));

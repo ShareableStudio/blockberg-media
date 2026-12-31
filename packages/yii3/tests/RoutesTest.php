@@ -195,7 +195,7 @@ final class RoutesTest extends TestCase
         self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
         self::assertSame('same-origin', $response->getHeaderLine('Referrer-Policy'));
-        self::assertSame("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'", $response->getHeaderLine('Content-Security-Policy'));
+        self::assertSame("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'", $response->getHeaderLine('Content-Security-Policy'));
         self::assertStringContainsString('<div id="app"></div>', (string) $response->getBody());
     }
 

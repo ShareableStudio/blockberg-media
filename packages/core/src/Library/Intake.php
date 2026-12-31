@@ -30,6 +30,7 @@ final class Intake
         $services->types->checkContent($path, $file);
         $path = UploadChanges::apply($services, $path, $file);
         $path = FileName::free($path, $services->isTaken(...));
+        $services->hooks->beforeUpload($path, $services->types->checkFileName($path)->mime, $file->size());
 
         $content = $file->open();
         try {

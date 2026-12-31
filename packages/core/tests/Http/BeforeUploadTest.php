@@ -19,6 +19,7 @@ use Blockberg\Media\Event\FileUploaded;
 use Blockberg\Media\Exception\FloeException;
 use Blockberg\Media\Exception\RefusedException;
 use Blockberg\Media\Floe\Answer;
+use Blockberg\Media\Floe\ResizeImages;
 use Blockberg\Media\Floe\SlugNames;
 use Blockberg\Media\Library\ActionRunner;
 use Blockberg\Media\Library\MediaFile;
@@ -32,6 +33,7 @@ use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\Jpeg;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\NamesWith;
+use Blockberg\Media\Tests\Support\PhotosAsWebp;
 use Blockberg\Media\Tests\Support\Requests;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -123,6 +125,22 @@ final class BeforeUploadTest extends MediaTestCase
         $this->send(Requests::upload('', 'cat.png', Images::png()));
 
         self::assertSame('dated-cat.png', $floe->asked[0][1]);
+    }
+
+    public function testTellsWhatTheFloesThatChangeUploadsMade(): void
+    {
+        $this->put('cat.webp', Images::webp());
+        $floe = new AsksBefore();
+        $this->useLibrary(['floes' => [$floe, new PhotosAsWebp(), new ResizeImages(40, 30)]]);
+        $photo = Images::jpeg(80, 40);
+
+        $response = $this->send(Requests::upload('', 'cat.jpg', $photo));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $stored = (string) file_get_contents($this->root . '/cat-2.webp');
+        self::assertSame([40, 20], Images::size($stored));
+        self::assertNotSame(strlen($photo), strlen($stored), 'The size did not change, so this proves nothing.');
+        self::assertSame([['upload', 'cat-2.webp', 'image/webp', strlen($stored)]], $floe->asked);
     }
 
     /** Each file loses something when it is cleaned. */

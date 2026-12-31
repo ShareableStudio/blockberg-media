@@ -24,6 +24,8 @@ export interface PickerOptions {
 	folder?: string;
 	csrf?: CsrfHeader;
 	locale?: Locale;
+	/** An element of the page the library fills, such as the body of a pop-up you have already; by default it opens over the page. */
+	into?: HTMLElement;
 }
 
 const ownAddress = document.currentScript instanceof HTMLScriptElement ? addressIn(document.currentScript) : '';
@@ -41,9 +43,10 @@ export function open(options: PickerOptions & { multiple: true }): Promise<Media
 export function open(options?: PickerOptions & { multiple?: false }): Promise<MediaFile | null>;
 export function open(options?: PickerOptions): Promise<MediaFile | MediaFile[] | null>;
 
-/** Opens the library over the page. Null means the user closed it. */
+/** Opens the library over the page, or in an element of it. Null means the user closed it. */
 export async function open(options: PickerOptions = {}): Promise<MediaFile | MediaFile[] | null> {
-	const files = await show(screensAddress(options), options);
+	const address = screensAddress(options);
+	const files = await (options.into === undefined ? showOver(address, options) : showIn(options.into, address, options));
 
 	return files === null || options.multiple ? files : (files[0] ?? null);
 }
@@ -101,10 +104,85 @@ function screensAddress(options: PickerOptions): string {
 	return url.href;
 }
 
-function show(address: string, options: PickerOptions): Promise<MediaFile[] | null> {
-	const locale = isLocale(options.locale) ? options.locale : navigator.language.startsWith('vi') ? 'vi' : 'en';
-	const dialog = document.createElement('dialog');
+function localeOf(options: PickerOptions): Locale {
+	return isLocale(options.locale) ? options.locale : navigator.language.startsWith('vi') ? 'vi' : 'en';
+}
+
+function frameOf(address: string, options: PickerOptions, radius: string): HTMLIFrameElement {
 	const frame = document.createElement('iframe');
+	style(frame, {
+		width: '100%',
+		height: '100%',
+		border: '0',
+		'border-radius': radius,
+		background: 'var(--blockberg-media-paper, #fff)',
+		display: 'block',
+	});
+	frame.src = address;
+	frame.title = text(localeOf(options), 'library');
+
+	return frame;
+}
+
+/** Talks to the screens until `stop` is called; `finish` gets what was chosen, or null when they were closed. */
+function talk(frame: HTMLIFrameElement, options: PickerOptions, ready: () => void, finish: (files: MediaFile[] | null) => void): () => void {
+	const listen = (event: MessageEvent): void => {
+		const message = heard<FromScreens>(event, frame.contentWindow);
+		if (message?.type === 'ready' && frame.contentWindow) {
+			ready();
+			frame.focus();
+			say(frame.contentWindow, {
+				type: 'open',
+				request: {
+					multiple: options.multiple === true,
+					types: options.types ?? [],
+					folder: options.folder ?? '',
+					csrf: options.csrf ?? null,
+					hasFrame: options.into !== undefined,
+				},
+			});
+		} else if (message?.type === 'chosen') {
+			finish(message.files);
+		} else if (message?.type === 'closed') {
+			finish(null);
+		}
+	};
+	window.addEventListener('message', listen);
+
+	return () => window.removeEventListener('message', listen);
+}
+
+/** In an element of the page, which has its own frame, title and close button. */
+function showIn(place: HTMLElement, address: string, options: PickerOptions): Promise<MediaFile[] | null> {
+	if (!place.isConnected) {
+		throw new Error('The element for the media library ("into") has to be in the page.');
+	}
+
+	const frame = frameOf(address, options, '0');
+
+	return new Promise((resolve) => {
+		const finish = (files: MediaFile[] | null): void => {
+			stop();
+			removed.disconnect();
+			frame.remove();
+			resolve(files);
+		};
+		const stop = talk(frame, options, () => undefined, finish);
+		// The page closes its pop-up by itself: that is an answer too.
+		const removed = new MutationObserver(() => {
+			if (!frame.isConnected) {
+				finish(null);
+			}
+		});
+
+		place.append(frame);
+		removed.observe(document, { childList: true, subtree: true });
+	});
+}
+
+function showOver(address: string, options: PickerOptions): Promise<MediaFile[] | null> {
+	const dialog = document.createElement('dialog');
+	const frame = frameOf(address, options, window.innerWidth > 760 ? 'calc(var(--blockberg-media-radius, 8px) * 1.75)' : '0');
 	const close = document.createElement('button');
 
 	// The styles of the page must not reach in, so everything is set here, over any rule of its own. Only the variables
@@ -124,14 +202,6 @@ function show(address: string, options: PickerOptions): Promise<MediaFile[] | nu
 		background: 'var(--blockberg-media-backdrop, rgb(0 0 0 / 60%))',
 		overflow: 'hidden',
 	});
-	style(frame, {
-		width: '100%',
-		height: '100%',
-		border: '0',
-		'border-radius': window.innerWidth > 760 ? 'calc(var(--blockberg-media-radius, 8px) * 1.75)' : '0',
-		background: 'var(--blockberg-media-paper, #fff)',
-		display: 'block',
-	});
 	style(close, {
 		cursor: 'pointer',
 		position: 'absolute',
@@ -145,35 +215,16 @@ function show(address: string, options: PickerOptions): Promise<MediaFile[] | nu
 		font: '600 14px var(--blockberg-media-font, system-ui, sans-serif)',
 	});
 	close.type = 'button';
-	close.textContent = text(locale, 'close');
-	frame.src = address;
-	frame.title = text(locale, 'library');
+	close.textContent = text(localeOf(options), 'close');
 	dialog.append(frame, close);
 
 	return new Promise((resolve) => {
 		let result: MediaFile[] | null = null;
-		const listen = (event: MessageEvent): void => {
-			const message = heard<FromScreens>(event, frame.contentWindow);
-			if (message?.type === 'ready' && frame.contentWindow) {
-				// The screens have their own button; this one is for when they can't load.
-				close.remove();
-				frame.focus();
-				say(frame.contentWindow, {
-					type: 'open',
-					request: {
-						multiple: options.multiple === true,
-						types: options.types ?? [],
-						folder: options.folder ?? '',
-						csrf: options.csrf ?? null,
-					},
-				});
-			} else if (message?.type === 'chosen') {
-				result = message.files;
-				dialog.close();
-			} else if (message?.type === 'closed') {
-				dialog.close();
-			}
-		};
+		// The screens have their own button; the one here is for when they can't load.
+		const stop = talk(frame, options, () => close.remove(), (files) => {
+			result = files;
+			dialog.close();
+		});
 
 		close.addEventListener('click', () => dialog.close());
 		dialog.addEventListener('click', (event) => {
@@ -182,11 +233,10 @@ function show(address: string, options: PickerOptions): Promise<MediaFile[] | nu
 			}
 		});
 		dialog.addEventListener('close', () => {
-			window.removeEventListener('message', listen);
+			stop();
 			dialog.remove();
 			resolve(result);
 		});
-		window.addEventListener('message', listen);
 
 		document.body.append(dialog);
 		// A modal dialog lies over every z-index, keeps the focus, closes with Escape and gives the focus back.

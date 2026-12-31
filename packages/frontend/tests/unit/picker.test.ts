@@ -156,7 +156,7 @@ describe('the messages', () => {
 		expect(post.mock.calls[0]?.[0]).toEqual({
 			source: 'blockberg-media',
 			type: 'open',
-			request: { multiple: true, types: ['image'], folder: 'a', csrf: { header: 'X-Host', token: 'abc' } },
+			request: { multiple: true, types: ['image'], folder: 'a', csrf: { header: 'X-Host', token: 'abc' }, hasFrame: false },
 		});
 		expect(post.mock.calls[0]?.[1]).toBe(ORIGIN);
 		expect(document.querySelector('dialog button')).toBeNull();
@@ -168,7 +168,7 @@ describe('the messages', () => {
 
 		fromFrame(mark({ type: 'ready' }));
 
-		expect(post.mock.calls[0]?.[0]).toMatchObject({ request: { multiple: false, types: [], folder: '', csrf: null } });
+		expect(post.mock.calls[0]?.[0]).toMatchObject({ request: { multiple: false, types: [], folder: '', csrf: null, hasFrame: false } });
 	});
 
 	it.each([

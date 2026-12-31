@@ -85,6 +85,21 @@ composer require blockberg/media-yii3
 
 On nginx, add [the rule for the media folder](security.md#nginx) with its address, such as `/storage/media/`.
 
+## Your own look
+
+`styles`, `title`, `logo` and `locale` of [theming](theming.md) go into `options`, as texts and lists. That also works
+with `php artisan config:cache`:
+
+```php
+'options' => [
+    'styles' => ['/css/media-theme.css'],
+    'title' => 'Our pictures',
+],
+```
+
+Write the path from the root of the site. `asset()` in Laravel gives a full address, which is refused, and Yii3 does not
+resolve an alias such as `@baseUrl` in `options`.
+
 ## A folder for each user
 
 In Laravel, bind `Blockberg\Media\Config` yourself:

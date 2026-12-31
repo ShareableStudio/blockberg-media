@@ -31,7 +31,7 @@ use Blockberg\Media\Exception\InvalidInputException;
 use Blockberg\Media\Image\Box;
 use Blockberg\Media\Image\ImageEdit;
 use Blockberg\Media\Library\Action;
-use Blockberg\Media\Library\Slug;
+use Blockberg\Media\Library\Names;
 
 /**
  * The value of `r` to a method and an action.
@@ -75,7 +75,7 @@ final class Router
         return self::METHODS[$route] ?? (in_array($route, self::SCREENS, true) ? 'GET' : null);
     }
 
-    public static function action(string $route, Input $input, bool $slugNames = false): Action
+    public static function action(string $route, Input $input, Names $names = new Names()): Action
     {
         return match ($route) {
             'config' => new ShowSettings(),
@@ -93,11 +93,8 @@ final class Router
             'download' => new DownloadFile($input->requiredPath('path')),
             'upload' => self::upload($input),
             'upload-url' => new UploadFromUrl($input->path('folder'), $input->text('url')),
-            'folder/create' => new CreateFolder(
-                $input->path('folder'),
-                $slugNames ? Slug::folder($input->text('name')) : $input->text('name'),
-            ),
-            'rename' => new RenameItem($input->requiredPath('path'), $input->text('name'), $slugNames),
+            'folder/create' => new CreateFolder($input->path('folder'), $names->folder($input->text('name'))),
+            'rename' => new RenameItem($input->requiredPath('path'), $input->text('name'), $names),
             'move' => new MoveItems($input->paths('paths'), $input->path('target')),
             'copy' => new CopyItems($input->paths('paths'), $input->path('target')),
             'delete' => new DeleteItems($input->paths('paths')),

@@ -69,6 +69,7 @@ abstract class TestCase extends WebTestCase
             'userFolders' => false,
             'protect' => false,
             'prefix' => '',
+            'floes' => [],
         ]]);
     }
 

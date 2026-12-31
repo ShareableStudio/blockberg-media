@@ -15,6 +15,7 @@ namespace Blockberg\Media\Yii3;
 
 use Blockberg\Media\Access\DenyAll;
 use Blockberg\Media\Config;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Yiisoft\Aliases\Aliases;
 use Yiisoft\Csrf\CsrfTokenInterface;
@@ -36,6 +37,7 @@ final class ParamsConfigFactory implements ConfigFactory
         private readonly CurrentUser $user,
         private readonly CsrfTokenInterface $token,
         private readonly EventDispatcherInterface $events,
+        private readonly ContainerInterface $container,
     ) {
     }
 
@@ -43,7 +45,12 @@ final class ParamsConfigFactory implements ConfigFactory
     {
         $permission = $this->settings['permission'];
 
-        return new Config(...$this->settings['options'] + [
+        $floes = array_map(
+            fn (mixed $floe): mixed => is_string($floe) ? $this->container->get($floe) : $floe,
+            $this->settings['options']['floes'] ?? [],
+        );
+
+        return new Config(...['floes' => $floes] + $this->settings['options'] + [
             'folder' => $this->aliases->get($this->settings['folder']),
             'url' => $this->aliases->get($this->settings['url']),
             'access' => $permission === null ? new DenyAll() : new UserAccess($this->user, $permission),

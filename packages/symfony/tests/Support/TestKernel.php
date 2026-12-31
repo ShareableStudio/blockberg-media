@@ -31,7 +31,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  * A small application: FrameworkBundle, SecurityBundle with two in-memory users and a firewall, a voter, and the
  * bundle. Its settings come from `$settings`, so each test builds the application it needs.
  *
- * @phpstan-type Settings array{folder: string, url: string, access: ?string, options: array<string, mixed>, deniedPermissions: list<string>, deniedFolders: list<string>, listen: bool, userFolders: bool, protect: bool, prefix: string}
+ * @phpstan-type Settings array{folder: string, url: string, access: ?string, options: array<string, mixed>, deniedPermissions: list<string>, deniedFolders: list<string>, listen: bool, userFolders: bool, protect: bool, prefix: string, floes: list<array{string, ?int, bool}>}
  */
 final class TestKernel extends Kernel
 {
@@ -104,6 +104,18 @@ final class TestKernel extends Kernel
             foreach (['FileUploaded', 'ItemMoved', 'ItemDeleted'] as $event) {
                 $services->set(EventLog::class . $event, EventLog::class)
                     ->tag('kernel.event_listener', ['event' => 'Blockberg\Media\Event\\' . $event]);
+            }
+        }
+
+        // Floes: the text each one adds to the name, its priority on the tag (none: no tag of ours) and whether it is
+        // autoconfigured, which is how an application finds its floes.
+        foreach ($settings['floes'] as $index => [$suffix, $priority, $autoconfigure]) {
+            $floe = $services->set('test.floe.' . $index, AppendNames::class)->args([$suffix]);
+            if ($autoconfigure) {
+                $floe->autoconfigure();
+            }
+            if ($priority !== null) {
+                $floe->tag('blockberg_media.floe', ['priority' => $priority]);
             }
         }
 

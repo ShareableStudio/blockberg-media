@@ -28,6 +28,7 @@ return [
         'url' => '@baseUrl/uploads',
 
         // Any other option of Blockberg\Media\Config, for example 'slugNames' => true.
+        // Floes are named by their class and made by the container: 'floes' => [App\Media\DatedNames::class].
         'options' => [],
     ],
 ];

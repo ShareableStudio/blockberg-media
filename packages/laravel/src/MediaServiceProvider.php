@@ -35,8 +35,13 @@ final class MediaServiceProvider extends ServiceProvider
         $this->app->bindIf(Config::class, static function (Application $app): Config {
             $settings = $app->make('config')->get('blockberg-media');
             $gate = $app->make(Gate::class);
+            // By class, because an object in a configuration file can't be cached.
+            $floes = array_map(
+                static fn (mixed $floe): mixed => is_string($floe) ? $app->make($floe) : $floe,
+                $settings['options']['floes'] ?? [],
+            );
 
-            return new Config(...$settings['options'] + [
+            return new Config(...['floes' => $floes] + $settings['options'] + [
                 'folder' => $settings['folder'],
                 'url' => $settings['url'],
                 'access' => $gate->has($settings['gate']) ? new GateAccess($gate, $settings['gate']) : new DenyAll(),

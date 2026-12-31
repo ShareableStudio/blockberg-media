@@ -27,5 +27,6 @@ return [
     'url' => '/storage/media',
 
     // Any other option of Blockberg\Media\Config, for example 'slugNames' => true or 'maxBytes' => 50 * 1024 * 1024.
+    // Floes are named by their class and made by the container: 'floes' => [App\Media\DatedNames::class].
     'options' => [],
 ];

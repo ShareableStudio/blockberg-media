@@ -32,7 +32,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 - [Getting started](docs/getting-started.md), also on XAMPP without Composer
 - [The picker](docs/picker.md) and [text editors](docs/editors.md)
 - [Laravel, Symfony and Yii3](docs/frameworks.md)
-- [Configuration](docs/configuration.md)
+- [Configuration](docs/configuration.md) and [floes](docs/floes.md)
 - [HTTP API](docs/http-api.md)
 - [Security, and the rule nginx needs](docs/security.md)
 - [Report a vulnerability](SECURITY.md)

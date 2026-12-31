@@ -26,7 +26,7 @@ final class Intake
 {
     public static function store(Services $services, StoragePath $folder, string $name, TemporaryFile $file): MediaFile
     {
-        $path = $folder->child($services->config->slugNames ? Slug::file(FileName::clean($name)) : FileName::clean($name));
+        $path = $folder->child($services->names->file(FileName::clean($name)));
         $services->types->checkContent($path, $file);
         $path = FileName::free($path, $services->isTaken(...));
 

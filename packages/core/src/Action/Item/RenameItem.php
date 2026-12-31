@@ -18,8 +18,8 @@ use Blockberg\Media\Library\Action;
 use Blockberg\Media\Library\MediaFile;
 use Blockberg\Media\Library\MediaFolder;
 use Blockberg\Media\Library\Mover;
+use Blockberg\Media\Library\Names;
 use Blockberg\Media\Library\Services;
-use Blockberg\Media\Library\Slug;
 use Blockberg\Media\Storage\StoragePath;
 
 /** @internal */
@@ -30,12 +30,10 @@ final class RenameItem implements Action
     public function __construct(
         public readonly StoragePath $path,
         string $name,
-        bool $slug = false,
+        Names $names = new Names(),
     ) {
-        if ($slug) {
-            // The disk may not be asked before the permission is checked, so the old name tells a file from a folder.
-            $name = $path->extension() === '' ? Slug::folder($name) : Slug::file($name);
-        }
+        // The disk may not be asked before the permission is checked, so the old name tells a file from a folder.
+        $name = $path->extension() === '' ? $names->folder($name) : $names->file($name);
         $this->to = $path->parent()->child($name);
     }
 

@@ -38,6 +38,8 @@ use Blockberg\Media\Storage\TemporaryFile;
  */
 final class Services
 {
+    public readonly Names $names;
+
     public function __construct(
         public readonly Config $config,
         public readonly Storage $storage,
@@ -48,6 +50,7 @@ final class Services
         public readonly Thumbnails $thumbnails,
         private readonly Access $access,
     ) {
+        $this->names = new Names($config->floes);
     }
 
     /** For what is shown in a list. Whether an action may run is decided by the ActionRunner alone. */

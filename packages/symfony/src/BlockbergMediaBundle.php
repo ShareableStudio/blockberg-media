@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Symfony;
 
+use Blockberg\Media\Floe\Floe;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -55,6 +56,7 @@ final class BlockbergMediaBundle extends AbstractBundle
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
+        $builder->registerForAutoconfiguration(Floe::class)->addTag('blockberg_media.floe');
         $container->import('../config/services.php');
         $container->parameters()
             ->set('blockberg_media.folder', $config['folder'])

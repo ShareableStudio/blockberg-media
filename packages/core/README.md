@@ -32,7 +32,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 - [Getting started](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/getting-started.md), also on XAMPP without Composer
 - [The picker](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/picker.md) and [text editors](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/editors.md)
 - [Laravel, Symfony and Yii3](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/frameworks.md)
-- [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md)
+- [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md) and [floes](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/floes.md)
 - [HTTP API](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/http-api.md)
 - [Security, and the rule nginx needs](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/security.md)
 - [Report a vulnerability](https://github.com/ShareableStudio/blockberg-media/blob/main/SECURITY.md)

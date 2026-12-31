@@ -30,6 +30,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `details` | JSON files | Your own `DetailsStore`, for example in a database |
 | `csrf` | a token in the PHP session | Your own `Csrf` |
 | `images` | GD, otherwise Imagick | Your own `ImageDriver` |
+| `floes` | none | A list of [floes](floes.md); they run in this order |
 | `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited` |
 
 Known file types: jpg, jpeg, png, gif, webp, avif, svg, mp4, m4v, webm, mov, mp3, m4a, ogg, wav, pdf, txt, csv, docx,
@@ -82,6 +83,7 @@ url: '/uploads/users/' . (int) $_SESSION['user_id'],
 With `slugNames: true`, `Ảnh Đẹp Đà Lạt.JPG` is stored as `anh-dep-da-lat.jpg`, and a new folder `Hình ảnh 2026` becomes
 `hinh-anh-2026`.
 
+- `slugNames: true` is short for the floe `SlugNames`, after the other [floes](floes.md)
 - It applies to uploads, new folders and renaming. Existing files keep their names
 - Latin letters with marks, Vietnamese included, work on every server. Other scripts are converted when the PHP
   extension intl is there; otherwise their letters stay

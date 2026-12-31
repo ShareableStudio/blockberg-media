@@ -19,6 +19,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 // An application that needs more, such as a folder for each user, defines Blockberg\Media\Config itself.
 return static function (ContainerConfigurator $container): void {
@@ -36,6 +37,7 @@ return static function (ContainerConfigurator $container): void {
             service('security.authorization_checker'),
             service('security.csrf.token_manager'),
             service('event_dispatcher'),
+            tagged_iterator('blockberg_media.floe'),
         ]);
     $services->set(MediaLibrary::class)->share(false)->args([service(Config::class)]);
     $services->set(MediaController::class)->share(false)->args([service(MediaLibrary::class)])->public()->tag('controller.service_arguments');

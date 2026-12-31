@@ -11,6 +11,7 @@
     "require": {
         "php": ">=8.4.1 <8.7",
         "blockberg/media": "@dev",
+        "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "yiisoft/aliases": "^3.1",
         "yiisoft/csrf": "^2.2",

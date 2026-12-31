@@ -28,6 +28,7 @@ use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Image\ImagickDriver;
 use Blockberg\Media\Image\Thumbnails;
 use Blockberg\Media\Library\ActionRunner;
+use Blockberg\Media\Library\Names;
 use Blockberg\Media\Library\Services;
 use Blockberg\Media\Security\Csrf;
 use Blockberg\Media\Security\CurlFetcher;
@@ -54,7 +55,7 @@ final class MediaLibrary implements RequestHandlerInterface
 
     private readonly Csrf $csrf;
     private readonly ActionRunner $runner;
-    private readonly bool $slugNames;
+    private readonly Names $names;
     private readonly Assets $assets;
     private readonly AppPage $page;
     private bool $releasesSession = false;
@@ -62,7 +63,7 @@ final class MediaLibrary implements RequestHandlerInterface
     public function __construct(Config $config)
     {
         $this->csrf = $config->csrf ?? new SessionCsrf();
-        $this->slugNames = $config->slugNames;
+        $this->names = new Names($config->floes);
         $this->assets = new Assets(dirname(__DIR__) . '/dist');
         $this->page = new AppPage($this->assets, $config->url);
         $this->runner = new ActionRunner($config->access, function () use ($config): Services {
@@ -104,7 +105,7 @@ final class MediaLibrary implements RequestHandlerInterface
                 $this->checkCsrf($request, $input);
             }
 
-            $result = $this->runner->run(Router::action($route, $input, $this->slugNames));
+            $result = $this->runner->run(Router::action($route, $input, $this->names));
         } catch (MediaException $error) {
             return Responder::error($error);
         }

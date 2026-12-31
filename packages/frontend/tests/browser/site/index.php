@@ -24,6 +24,7 @@ declare(strict_types=1);
  * list of floes that are asked before a change, each {"on": ["delete", …], "ask" or "refuse": text, "lines": [[text,
  * address], …], "repeat": how many times the lines come, "button": text, "names": the only items it is about}. "{to}" in
  * a text is where the item goes.
+ * For its look: styles=/a.css,/b.css, title=TEXT, logo=/a.png, fixed=vi (the option "locale").
  */
 
 use Blockberg\Media\Access\Permission;
@@ -50,7 +51,8 @@ if (str_starts_with($path, '/uploads/') && !str_contains($path, '..')) {
 
         return;
     }
-    header('Content-Type: ' . (str_ends_with($file, '.svg') ? 'image/svg+xml' : mime_content_type($file)));
+    $types = ['svg' => 'image/svg+xml', 'css' => 'text/css; charset=utf-8', 'ttf' => 'font/ttf'];
+    header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? mime_content_type($file)));
     readfile($file);
 
     return;
@@ -143,4 +145,8 @@ $only = isset($_GET['only']) ? explode(',', $_GET['only']) : null;
     allowUrl: isset($_GET['url']),
     slugNames: isset($_GET['slug']),
     floes: array_map($floe, json_decode($_GET['floes'] ?? '[]', true, 8, JSON_THROW_ON_ERROR)),
+    styles: isset($_GET['styles']) ? explode(',', $_GET['styles']) : [],
+    title: $_GET['title'] ?? null,
+    logo: $_GET['logo'] ?? null,
+    locale: $_GET['fixed'] ?? null,
 )))->run();

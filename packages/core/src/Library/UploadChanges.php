@@ -42,8 +42,10 @@ final class UploadChanges
             $mime = $services->types->checkFileName($path)->mime;
             $changed = $floe->changeUpload(new Upload($path->name(), $mime, $file->path), $services->images);
             if ($changed !== null) {
-                $file->replace($changed->content);
-                $path = $path->parent()->child(FileName::clean($changed->name ?? $path->name()));
+                $changed->file === null ? $file->replace($changed->content) : $file->take($changed->file);
+                if ($changed->name !== null) {
+                    $path = $path->parent()->child(FileName::clean($changed->name));
+                }
             }
 
             // Also when nothing came back: the floe knows where the file is.

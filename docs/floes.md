@@ -35,8 +35,9 @@ as people see it, also when the phone was turned.
 
 - It applies to uploads, also from a web address. Files that are there already stay as they are, and no picture is made
   larger
-- JPEG, PNG, GIF and WebP. Moving pictures, SVG, AVIF, BMP, and pictures the server has not enough memory for are stored
-  unchanged
+- JPEG, PNG, GIF and WebP. Moving pictures, SVG, AVIF, BMP, PNG and WebP files that say in EXIF how they are turned, and
+  pictures the server has not enough memory for are stored unchanged
+- So is a picture that would need more bytes when it is smaller, as some drawings with few colours do
 - `maxPixels` and `maxBytes` count for the file that is sent: a picture above them is refused, not made smaller
 - The original is not kept. Imagick keeps the colour profile, GD does not
 
@@ -108,6 +109,9 @@ final class PhotosAsWebp implements ChangesUploads
 ```
 
 - `null` leaves the file as it is. `$images` is `null` on a server without GD and Imagick
+- `$upload->isAnimated()` says whether it is a moving GIF, WebP or PNG; the image drivers would keep only the first picture
+- For large content, such as a video, write a temporary file and give `ChangedUpload::fromFile($path, $name)`. The library
+  takes that file over and deletes it, also when the upload is refused
 - What you give back is checked like an upload: name, type, content, `maxBytes` and `maxPixels`. When it fails, the upload
   is refused
 - An exception of the image driver refuses the upload too. Catch it to store the file unchanged

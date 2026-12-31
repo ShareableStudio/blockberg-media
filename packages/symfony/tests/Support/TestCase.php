@@ -71,6 +71,7 @@ abstract class TestCase extends WebTestCase
             'prefix' => '',
             'floes' => [],
             'resize' => null,
+            'keepsUsedFiles' => false,
         ]]);
     }
 

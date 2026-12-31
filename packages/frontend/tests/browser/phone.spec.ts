@@ -459,3 +459,33 @@ test('takes the colour behind the drawer from the theme', async ({ page, lib, di
 
 	await expect(page.locator('.shade')).toHaveCSS('background-color', 'rgb(200, 0, 0)');
 });
+
+test('changes the language with a touch in the menu of the folders, and keeps it', async ({ page, lib }) => {
+	const screens = await openLibrary(page, lib);
+	await expect(page.getByRole('button', { name: 'Tiếng Việt' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Show folders' }).tap();
+	await expect.poll(async () => (await screens.tree.boundingBox())?.x).toBe(0);
+
+	const button = screens.tree.getByRole('button', { name: 'Tiếng Việt' });
+	await expectTouchable(page, button, 'the button for the language');
+	expect(((await button.boundingBox()) as { height: number }).height).toBeGreaterThanOrEqual(36);
+	await button.tap();
+
+	await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+	await expect(screens.tree.getByRole('button', { name: 'English' })).toBeVisible();
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+});
+
+test('has no button for the language in the picker', async ({ page, lib }) => {
+	await page.goto(`/page.html?lib=${lib}&options=${encodeURIComponent('{}')}`);
+	await page.waitForFunction(() => 'BlockbergMedia' in window);
+	await page.locator('#open').tap();
+	const frame = page.frameLocator('dialog iframe');
+
+	await frame.getByRole('button', { name: 'Show folders' }).tap();
+
+	await expect(frame.locator('.side')).toBeVisible();
+	await expect(frame.locator('.side').getByRole('button', { name: 'Library', exact: true })).toBeVisible();
+	await expect(frame.getByText(/^\s*(English|Tiếng Việt)\s*$/)).toHaveCount(0);
+});

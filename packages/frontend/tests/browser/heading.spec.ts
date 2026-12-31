@@ -216,3 +216,37 @@ test.describe('a language fixed by the application', () => {
 		await expect(frame.locator('html')).toHaveAttribute('lang', 'vi');
 	});
 });
+
+test.describe('the button for the language', () => {
+	const buttons = (page: Page): Locator => page.locator('button', { hasText: /^\s*(English|Tiếng Việt)\s*$/ });
+	/** How many can be seen, with the menu of the folders open where there is one. */
+	const countVisible = async (page: Page, width: number): Promise<number> => {
+		if (width <= 760) {
+			await page.getByRole('button', { name: /^(Show folders|Mở danh sách thư mục)$/ }).click();
+			await expect(page.locator('.side')).toHaveClass(/is-open/);
+			await expect(page.locator('.side')).toBeVisible();
+		}
+
+		return buttons(page).filter({ visible: true }).count();
+	};
+
+	for (const width of [390, 560, 760, 761, 1000, 1280]) {
+		test(`is there once at ${width} pixels, ${width <= 760 ? 'in the menu of the folders' : 'in the head'}`, async ({ page, lib }) => {
+			await page.setViewportSize({ width, height: 700 });
+			await openLibrary(page, lib);
+
+			expect(await countVisible(page, width)).toBe(1);
+
+			await expect(page.locator(width <= 760 ? '.side' : '.head').getByRole('button', { name: 'Tiếng Việt' })).toBeVisible();
+		});
+	}
+
+	for (const width of [390, 1280]) {
+		test(`is not there with a language of the application at ${width} pixels`, async ({ page, lib }) => {
+			await page.setViewportSize({ width, height: 700 });
+			await openLibrary(page, lib, { fixed: 'vi' });
+
+			expect(await countVisible(page, width)).toBe(0);
+		});
+	}
+});

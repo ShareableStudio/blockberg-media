@@ -1470,6 +1470,11 @@ select.input:hover {
 		min-width: 160px;
 	}
 
+	/* A long title gives way, not the text of a button. */
+	.head .button {
+		flex: none;
+	}
+
 	.crumbs {
 		flex-basis: auto;
 	}

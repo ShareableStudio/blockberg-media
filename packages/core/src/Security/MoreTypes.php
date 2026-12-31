@@ -29,8 +29,8 @@ final class MoreTypes
 
     /** What browsers show as a page, or run, beside the names FileTypeGuard refuses everywhere. */
     private const ACTIVE = '/^(svgz?|xml|xslt?|xsd|dtd|rss|atom|rdf|owl|mathml|mml|gpx|kml|dae|wsdl|xspf|smil?|xul|xbl|xaml|xap'
-        . '|mht|mhtml|eml|css|jse|wasm|swf|htc|url|webloc|lnk|scr|pif|cpl|reg|vbe|wsf|wsh|class|war|ear|cfc|cfml'
-        . '|cshtml|vbhtml|ascx|asax|axd|svc|lua|tcl)$/';
+        . '|mht|mhtml|eml|css|jse|wasm|swf|htc|url|webloc|lnk|scr|pif|cpl|reg|vbe|wsf|wsh|class|war|ear'
+        . '|aspq|ascx|asax|axd|svc|soap|rem|master|idc|cdx|cdxml|jsw|jsv|jws|jspa|jhtml|dhtml|stml|phpt|rhtml|erb|ejs|dfxp)$/';
 
     /** The same by MIME type. OpenXML is Office, PostScript is a page for a printer. */
     private const ACTIVE_MIME = '~html|(?<!open)xml|svg|(?<!post)script|css|xsl|php|perl|python|ruby|java|shell|flash|wasm|httpd'
@@ -82,7 +82,7 @@ final class MoreTypes
         if (preg_match('/^(?=.*[a-z])[a-z0-9]{1,16}$/D', $name) !== 1) {
             throw new ConfigException(sprintf('"%s" in moreTypes is not an extension: letters and digits, with at least one letter, without the dot.', $name));
         }
-        if (FileTypeGuard::isScript($name) || preg_match(self::ACTIVE, $name) === 1) {
+        if (FileTypeGuard::isScript($name) || FileTypeGuard::isScriptForNewFiles($name) || preg_match(self::ACTIVE, $name) === 1) {
             throw new ConfigException(sprintf('The file type "%s" in moreTypes can\'t be allowed: a server or a browser could run it.', $name));
         }
         if (isset($known[$name])) {

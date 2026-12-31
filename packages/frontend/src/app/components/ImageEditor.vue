@@ -226,10 +226,13 @@ function escape(event: KeyboardEvent): void {
 					{{ name || t('free') }}
 				</button>
 			</span>
-			<select v-model.number="longestSide" class="input" :aria-label="t('largest')">
-				<option :value="0">{{ t('keepSize') }}</option>
-				<option v-for="side in SIDES" :key="side" :value="side">{{ side }} px</option>
-			</select>
+			<span class="select">
+				<select v-model.number="longestSide" class="input" :aria-label="t('largest')">
+					<option :value="0">{{ t('keepSize') }}</option>
+					<option v-for="side in SIDES" :key="side" :value="side">{{ side }} px</option>
+				</select>
+				<AppIcon name="down" />
+			</span>
 			<output>{{ result }}</output>
 		</div>
 	</dialog>

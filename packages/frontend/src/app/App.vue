@@ -7,7 +7,7 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
 import { nameOf, stepsTo } from '../core/paths';
 import type { SortKey } from '../core/library';
 import type { TextKey } from '../core/i18n';
@@ -21,9 +21,10 @@ import ImageEditor from './components/ImageEditor.vue';
 import ItemDialogs, { type Task } from './components/ItemDialogs.vue';
 import UploadStatus from './components/UploadStatus.vue';
 import { createContext } from './context';
+import type { Look } from './look';
 import { remember, remembered } from './memory';
 
-const props = defineProps<{ address: string; folder: string; picker: PickerRequest | null }>();
+const props = defineProps<{ address: string; folder: string; picker: PickerRequest | null; look: Look }>();
 const context = createContext(props.address, props.picker);
 const { library, locale, notice, t, explain } = context;
 
@@ -40,6 +41,8 @@ const dragDepth = ref(0);
 let searchTimer = 0;
 
 const folderName = computed(() => nameOf(library.folder) || t('library'));
+/** Without a title of its own the page still needs a name, for screen readers. */
+const heading = computed(() => (props.look.title === null ? 'Blockberg Media' : props.look.title || t('library')));
 const single = computed(() => (library.chosen.length === 1 ? library.chosen[0] : undefined));
 const canInsert = computed(() => library.chosen.length > 0 && (props.picker?.multiple === true || library.chosen.length === 1));
 /** A list of types from the page that opened the picker is a promise to it: the user can't widen it. */
@@ -56,6 +59,11 @@ if (savedSort !== null && savedSort in SORTS) {
 	library.sort = savedSort as SortKey;
 }
 void library.start(props.folder);
+watchEffect(() => {
+	if (props.look.title === '') {
+		document.title = heading.value;
+	}
+});
 
 function open(folder: string): void {
 	window.clearTimeout(searchTimer);
@@ -150,7 +158,11 @@ function showDetails(event: MouseEvent): void {
 			<button type="button" class="button is-quiet is-square only-small" :aria-label="t('showFolders')" :aria-expanded="treeIsOpen" @click="treeIsOpen = true">
 				<AppIcon name="menu" />
 			</button>
-			<h1>Blockberg Media</h1>
+			<h1 v-if="look.title === null && look.logo === null">Blockberg Media</h1>
+			<h1 v-else class="is-own" :class="{ 'is-empty': look.title === '' && look.logo === null }">
+				<img v-if="look.logo !== null" :src="look.logo" alt="" />
+				<span :class="{ offscreen: look.title === '' }">{{ heading }}</span>
+			</h1>
 			<label class="search">
 				<AppIcon name="search" />
 				<input
@@ -162,7 +174,7 @@ function showDetails(event: MouseEvent): void {
 					@input="search"
 				/>
 			</label>
-			<button v-if="picker === null" type="button" class="button only-large" @click="context.setLocale(locale === 'vi' ? 'en' : 'vi')">
+			<button v-if="picker === null && !look.hasFixedLocale" type="button" class="button only-large" @click="context.setLocale(locale === 'vi' ? 'en' : 'vi')">
 				{{ t('switchLanguage') }}
 			</button>
 			<button v-if="library.may('CreateFolder')" type="button" class="button" :aria-label="t('newFolder')" @click="task = { type: 'create' }">
@@ -205,13 +217,19 @@ function showDetails(event: MouseEvent): void {
 						<button v-else type="button" @click="open(step)">{{ nameOf(step) }}</button>
 					</template>
 				</nav>
-				<select v-if="kinds.length > 1" v-model="library.kind" class="input" :aria-label="t('type')" @change="library.load()">
-					<option value="">{{ t('typeAll') }}</option>
-					<option v-for="kind in kinds" :key="kind" :value="kind">{{ t(KINDS[kind]) }}</option>
-				</select>
-				<select v-model="library.sort" class="input" :aria-label="t('sort')" @change="sort">
-					<option v-for="(name, key) in SORTS" :key="key" :value="key">{{ t(name) }}</option>
-				</select>
+				<span v-if="kinds.length > 1" class="select">
+					<select v-model="library.kind" class="input" :aria-label="t('type')" @change="library.load()">
+						<option value="">{{ t('typeAll') }}</option>
+						<option v-for="kind in kinds" :key="kind" :value="kind">{{ t(KINDS[kind]) }}</option>
+					</select>
+					<AppIcon name="down" />
+				</span>
+				<span class="select">
+					<select v-model="library.sort" class="input" :aria-label="t('sort')" @change="sort">
+						<option v-for="(name, key) in SORTS" :key="key" :value="key">{{ t(name) }}</option>
+					</select>
+					<AppIcon name="down" />
+				</span>
 				<button type="button" class="button is-square" :aria-label="t('grid')" :aria-pressed="view === 'grid'" @click="show('grid')"><AppIcon name="grid" /></button>
 				<button type="button" class="button is-square" :aria-label="t('list')" :aria-pressed="view === 'list'" @click="show('list')"><AppIcon name="list" /></button>
 			</div>

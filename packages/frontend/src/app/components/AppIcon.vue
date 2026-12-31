@@ -23,6 +23,7 @@ const SHAPES = {
 	check: 'M5 12l5 5L19 7',
 	close: 'M6 6l12 12M18 6L6 18',
 	arrow: 'M9 6l6 6-6 6',
+	down: 'M6 9l6 6 6-6',
 	more: 'M5 12h.01M12 12h.01M19 12h.01',
 	menu: 'M4 7h16M4 12h16M4 17h16',
 	crop: 'M7 2v15h15M2 7h15v15',

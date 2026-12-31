@@ -12,7 +12,7 @@ XAMPP has GD switched off in some versions. Without it there are no thumbnails a
 ## In your project
 
 ```
-composer require blockberg/media:^1.0@alpha
+composer require blockberg/media
 ```
 
 Write `media.php` in your web folder:

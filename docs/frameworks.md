@@ -8,7 +8,7 @@ Every page then loads the picker from the route of the library, and uses it as i
 ## Laravel
 
 ```
-composer require blockberg/media-laravel:^1.0@alpha blockberg/media:^1.0@alpha
+composer require blockberg/media-laravel
 php artisan storage:link
 ```
 
@@ -30,7 +30,7 @@ Gate::define('blockberg-media', fn (User $user, Permission $permission, StorageP
 ## Symfony
 
 ```
-composer require blockberg/media-symfony:^1.0@alpha blockberg/media:^1.0@alpha
+composer require blockberg/media-symfony
 ```
 
 ```php
@@ -66,7 +66,7 @@ blockberg_media:
 ## Yii3
 
 ```
-composer require blockberg/media-yii3:^1.0@alpha blockberg/media:^1.0@alpha
+composer require blockberg/media-yii3
 ```
 
 ```php

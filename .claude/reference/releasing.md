@@ -6,7 +6,7 @@ All packages have one version. The tag is the version: nothing in the repository
 
 1. Cut `release/vX.Y.Z` from `main`. Fixes for the release go there
 2. Write what changed in `CHANGELOG.md`
-3. Tag test versions on that branch: `v1.0.0-alpha.1`, `.2` …, then `-rc.1`
+3. Tag test versions on that branch: `v1.1.0-alpha.1`, `.2` …, then `-rc.1`
 4. When it is good, bring the branch to `main` and tag `vX.Y.Z` there
 
 `.github/workflows/release.yml` does the rest: it refuses a tag on the wrong branch, runs CI, builds the packages

@@ -3,7 +3,7 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.0.0
 
 The first version.
 

@@ -16,7 +16,7 @@ const ORIGIN = window.location.origin;
 beforeAll(async () => {
 	// The script knows its own address from the element that is running it.
 	const script = document.createElement('script');
-	script.src = `${ORIGIN}/media.php?lib=photos`;
+	script.src = `${ORIGIN}/media.php?lib=photos&r=picker.js`;
 	Object.defineProperty(document, 'currentScript', { configurable: true, get: () => script });
 	await import('../../src/picker');
 });

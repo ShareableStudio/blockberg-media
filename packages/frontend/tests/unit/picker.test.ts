@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('the address', () => {
 	it('needs the option url, as the script does not know where it came from', async () => {
-		await expect(open()).rejects.toThrow('needs the option "url"');
+		await expect(open()).rejects.toThrow('Where is the media library? Add data-url="/media.php" to the script of the picker, or give open() the option "url".');
 
 		expect(dialog()).toBeNull();
 	});

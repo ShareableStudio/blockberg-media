@@ -16,6 +16,8 @@ declare(strict_types=1);
  *
  *   /media.php?lib=NAME   a library with its own folder, runtime/browser/NAME
  *   /page.html?lib=NAME   a page that opens the picker
+ *   /static.html?lib=NAME a page with a static copy of the picker, told the library by data-url
+ *   /js/picker.js         that static copy: the built picker.js, as a file of the site
  *   /uploads/NAME/…       the files, sent as a web server does
  *
  * More values set the library up: only=View,Upload (permissions), slug=1, url=1, svg=1, nobody=1.
@@ -45,6 +47,20 @@ if (str_starts_with($path, '/uploads/') && !str_contains($path, '..')) {
 if ($path === '/page.html') {
     header('Content-Type: text/html; charset=utf-8');
     readfile(__DIR__ . '/page.html');
+
+    return;
+}
+
+if ($path === '/static.html') {
+    header('Content-Type: text/html; charset=utf-8');
+    echo str_replace('LIBRARY', $name, (string) file_get_contents(__DIR__ . '/static.html'));
+
+    return;
+}
+
+if ($path === '/js/picker.js') {
+    header('Content-Type: text/javascript; charset=utf-8');
+    readfile($root . '/packages/core/dist/picker.js');
 
     return;
 }

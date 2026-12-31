@@ -1,7 +1,43 @@
 # The picker
 
-One script, from the library itself: `<script src="media.php?r=picker.js"></script>`. It opens the library over the
-page and gives back what was chosen.
+One script. It opens the library over the page and gives back what was chosen.
+
+## Load it
+
+There are two ways. Everything below works the same with both.
+
+**From the library** (recommended):
+
+```html
+<script src="/media.php?r=picker.js"></script>
+```
+
+**As a file of your own**: copy `vendor/blockberg/media/dist/picker.js` into your web folder, and say where the library
+is:
+
+```html
+<script src="/js/picker.js" data-url="/media.php"></script>
+```
+
+| | From the library | As a file of your own |
+|---|---|---|
+| Setup | Nothing to copy | Copy the file, add `data-url` |
+| After `composer update` | Always the right version | Copy it again, or an old picker meets a new library |
+| Speed | PHP starts for each page view; the browser keeps the file and gets a short "not changed" | The web server or a CDN sends it, without PHP |
+| Your own bundle or CDN | No | Yes. In a bundle there is no `data-url`: give `open()` the option `url` |
+| Suits | Most sites, and admin pages | Busy pages, or when all scripts have to be static files |
+
+Composer can copy the file for you:
+
+```json
+"scripts": {
+    "copy-picker": "@php -r \"copy('vendor/blockberg/media/dist/picker.js', 'public/js/picker.js');\"",
+    "post-install-cmd": "@copy-picker",
+    "post-update-cmd": "@copy-picker"
+}
+```
+
+The library itself, `media.php`, is needed in both ways, on the same site as the page.
 
 ## Without JavaScript
 
@@ -26,7 +62,7 @@ if (file) {
 
 | Option | Default | Meaning |
 |---|---|---|
-| `url` | where the script came from | Address of the library |
+| `url` | `data-url` of the script, or where the script came from | Address of the library |
 | `multiple` | `false` | Choose several files; the result is then a list |
 | `types` | all | `image`, `video`, `audio`, `document`, or MIME types such as `image/png` |
 | `folder` | the main folder | Folder to open first |

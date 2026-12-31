@@ -14,7 +14,7 @@ import type { CsrfHeader, MediaFile } from '../core/types';
 export type { MediaFile };
 
 export interface PickerOptions {
-	/** Address of the library; by default the one this script came from. */
+	/** Address of the library; by default `data-url` of the script, or the address this script came from. */
 	url?: string;
 	/** Several files; the result is then a list. */
 	multiple?: boolean;
@@ -26,7 +26,16 @@ export interface PickerOptions {
 	locale?: Locale;
 }
 
-const ownAddress = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
+const ownAddress = document.currentScript instanceof HTMLScriptElement ? addressIn(document.currentScript) : '';
+
+/** A copy of this file says nothing about where the library is; `media.php?r=picker.js` does. */
+function addressIn(script: HTMLScriptElement): string {
+	if (script.dataset.url) {
+		return script.dataset.url;
+	}
+
+	return script.src !== '' && new URL(script.src).searchParams.get('r') === 'picker.js' ? script.src : '';
+}
 
 export function open(options: PickerOptions & { multiple: true }): Promise<MediaFile[] | null>;
 export function open(options?: PickerOptions & { multiple?: false }): Promise<MediaFile | null>;
@@ -76,7 +85,7 @@ function fill(target: HTMLElement, file: MediaFile): void {
 function screensAddress(options: PickerOptions): string {
 	const given = options.url ?? ownAddress;
 	if (given === '') {
-		throw new Error('BlockbergMedia.open() needs the option "url".');
+		throw new Error('Where is the media library? Add data-url="/media.php" to the script of the picker, or give open() the option "url".');
 	}
 	const url = new URL(given, document.baseURI);
 	if (url.origin !== window.location.origin) {

@@ -1,7 +1,7 @@
 # Text editors
 
 Every editor has a place to connect a file manager, and `BlockbergMedia.open()` is all it needs. Load the picker
-first: `<script src="media.php?r=picker.js"></script>`.
+first, in [one of two ways](picker.md#load-it): `<script src="media.php?r=picker.js"></script>`.
 
 ## Blockberg
 

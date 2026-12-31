@@ -43,6 +43,8 @@ refused.
 <script src="media.php?r=picker.js"></script>
 ```
 
+`picker.js` can also be a [file of your own](picker.md#load-it).
+
 Next: [the picker](picker.md) · [text editors](editors.md) · [Laravel, Symfony, Yii3](frameworks.md) ·
 [configuration](configuration.md) · [security, and the rule nginx needs](security.md)
 

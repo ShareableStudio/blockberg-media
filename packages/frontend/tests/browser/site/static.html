@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!--
+This file is part of Blockberg Media.
+
+@copyright 2026 Shareable.Studio
+@author    Yang <yang@shareable.studio>
+@link      https://blockberg.dev
+@license   MIT (see LICENSE)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page with a static copy of the picker</title>
+</head>
+<body>
+<!-- The picker is a file of this site: it does not know the library, so data-url says where it is. -->
+<script src="/js/picker.js" data-url="/media.php?lib=LIBRARY"></script>
+<button id="open">Choose</button>
+<pre id="result"></pre>
+<form onsubmit="return false">
+	<input id="cover" name="cover">
+	<img id="preview" alt="" width="40">
+	<button id="pick" data-blockberg-media="#cover, #preview" data-types="image">Pick</button>
+</form>
+<script>
+	document.getElementById('open').onclick = async () => {
+		const chosen = await BlockbergMedia.open();
+		document.getElementById('result').textContent = JSON.stringify(chosen);
+	};
+</script>
+</body>
+</html>

@@ -533,3 +533,26 @@ test.describe('a button with data-blockberg-media', () => {
 		expect((await state(page)).submitted).toBe(false);
 	});
 });
+
+test.describe('a static copy of the picker', () => {
+	test('finds the library by data-url, for a button and for open()', async ({ page, lib, disk }) => {
+		seed(disk);
+		await page.goto(`/static.html?lib=${lib}`);
+		await page.waitForFunction(() => 'BlockbergMedia' in window);
+		const frame = page.frameLocator('dialog iframe');
+
+		await page.locator('#pick').click();
+		await expect(page.locator('dialog[open]')).toBeVisible();
+		await expect(frame.locator('.tile')).toHaveCount(2);
+		await frame.getByRole('option', { name: 'cat.png', exact: true }).click();
+		await frame.getByRole('button', { name: 'Insert', exact: true }).click();
+		await expect(page.locator('dialog')).toHaveCount(0);
+		await expect(page.locator('#cover')).toHaveValue(`/uploads/${lib}/cat.png`);
+		await expect(page.locator('#preview')).toHaveAttribute('src', `/uploads/${lib}/cat.png`);
+
+		await open(page);
+		await frame.getByRole('option', { name: 'dog.png', exact: true }).click();
+		await frame.getByRole('button', { name: 'Insert', exact: true }).click();
+		expect((await chosenBy(page)).url).toBe(`/uploads/${lib}/dog.png`);
+	});
+});

@@ -64,6 +64,8 @@ for (const { folder, repository, built } of PACKAGES) {
 	}
 	delete composer['require-dev'];
 	delete composer['autoload-dev'];
+	// The path to core is for the monorepo.
+	delete composer.repositories;
 	composer.support = { issues: `${url}/issues`, source: `${url}/tree/${tag}/${folder}`, docs: `${url}/tree/${tag}/docs` };
 	writeFileSync(join(target, 'composer.json'), JSON.stringify(composer, null, 4) + '\n');
 

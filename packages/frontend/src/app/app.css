@@ -1265,10 +1265,20 @@ select.input:hover {
 		justify-self: end;
 		background: var(--paper);
 		box-shadow: -20px 0 50px rgb(0 0 0 / 20%);
+
+		/* It may open over the file that was clicked: the second click of a double click still has to reach that file. */
+		animation: let-through 500ms;
 	}
 
 	.details-place {
 		display: none;
+	}
+}
+
+@keyframes let-through {
+	from,
+	99% {
+		pointer-events: none;
 	}
 }
 

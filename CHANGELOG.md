@@ -17,6 +17,7 @@ Not released yet.
   their extension, such as `notes.var.txt`: some servers run such files, or send them as a page. Files that are there
   already stay in the library; when renamed, they need a name without it
 - On PHP 8.6 a moving PNG can be uploaded; it was refused
+- In a narrow window a double click inserts a file also when the details open over it
 - With GD, a transparent GIF stays transparent when it is edited; it became black
 - A moving PNG can no longer be edited, as a moving GIF or WebP: it would stand still. More moving GIF and WebP files are
   recognised

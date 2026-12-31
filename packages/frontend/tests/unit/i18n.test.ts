@@ -65,7 +65,7 @@ describe('the language files', () => {
 	});
 
 	it.each(LOCALES)('have an error text in %s for every code the API answers', (locale) => {
-		const codes = ['access_denied', 'csrf', 'disabled', 'not_found', 'conflict', 'too_large', 'file_type', 'invalid_input', 'invalid_path', 'image', 'url_refused', 'network', 'server'];
+		const codes = ['access_denied', 'csrf', 'disabled', 'not_found', 'conflict', 'refused', 'too_large', 'file_type', 'invalid_input', 'invalid_path', 'image', 'url_refused', 'network', 'server'];
 		const errors = locale === 'en' ? en.errors : vi.errors;
 
 		for (const code of codes) {
@@ -128,6 +128,14 @@ describe('errorText', () => {
 
 	it('uses the Vietnamese text of the code, never the English message of the server', () => {
 		expect(errorText('vi', new ApiError('conflict', 'A file named "a.png" exists already.'))).toBe(vi.errors.conflict);
+	});
+
+	it.each(LOCALES)('shows the reason of a refusal unchanged in %s: the application wrote it for its users', (locale) => {
+		expect(errorText(locale, new ApiError('refused', 'Trang chủ cần tệp này. <b>{name}</b>'))).toBe('Trang chủ cần tệp này. <b>{name}</b>');
+	});
+
+	it.each(LOCALES)('has a text in %s for a refusal without a reason', (locale) => {
+		expect(errorText(locale, new ApiError('refused', ''))).toBe((locale === 'en' ? en : vi).errors.refused);
 	});
 
 	it.each(LOCALES)('says the server has a problem for an unknown code in %s', (locale) => {

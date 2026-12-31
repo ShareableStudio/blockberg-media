@@ -614,6 +614,35 @@ describe('changes', () => {
 		expect(ids(files.chosen)).toEqual(['a-copy.png']);
 	});
 
+	it('tells the API what the user confirmed', async () => {
+		const files = await shown();
+		const change: ImageChange = { rotate: 90, flipHorizontal: false, flipVertical: false, crop: null, maxWidth: null, maxHeight: null, asCopy: false };
+
+		await files.renameFile(file('a.png'), 'new.png', true);
+		await files.renameFolder(folder('sub'), 'other', true);
+		await files.move(['a.png'], 'sub', true);
+		await files.editImage(file('a.png'), change, true);
+		await files.delete(['a.png'], true);
+
+		expect(api.rename.mock.calls).toEqual([['a.png', 'new.png', true], ['sub', 'other', true]]);
+		expect(api.move).toHaveBeenCalledWith(['a.png'], 'sub', true);
+		expect(api.editImage).toHaveBeenCalledWith('a.png', change, true);
+		expect(api.delete).toHaveBeenCalledWith(['a.png'], true);
+	});
+
+	it('keeps what is chosen and does not read the list again when something has to be confirmed first', async () => {
+		const files = await shown();
+		files.chosen = [file('a.png')];
+		const calls = api.items.mock.calls.length;
+		const question = new ApiError('needs_confirmation', '', [{ text: 'Sure?', lines: [], button: null }]);
+		api.delete.mockRejectedValueOnce(question);
+
+		await expect(files.delete(['a.png'])).rejects.toBe(question);
+
+		expect(ids(files.chosen)).toEqual(['a.png']);
+		expect(api.items.mock.calls.length).toBe(calls);
+	});
+
 	it('shows uploaded files and chooses them', async () => {
 		const files = await shown();
 		api.items.mockResolvedValueOnce(page([file('new.png'), file('a.png')]));

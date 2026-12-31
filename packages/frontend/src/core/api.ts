@@ -70,11 +70,11 @@ export class Api {
 	}
 
 	rename(path: string, name: string, confirmed = false): Promise<MediaFile | MediaFolder> {
-		return this.post('rename', { path, name, ...yes(confirmed) });
+		return this.post('rename', { path, name, confirmed });
 	}
 
 	move(paths: string[], target: string, confirmed = false): Promise<{ moved: { from: string; to: string }[] }> {
-		return this.post('move', { paths, target, ...yes(confirmed) });
+		return this.post('move', { paths, target, confirmed });
 	}
 
 	copy(paths: string[], target: string): Promise<unknown> {
@@ -82,7 +82,7 @@ export class Api {
 	}
 
 	delete(paths: string[], confirmed = false): Promise<{ deleted: string[] }> {
-		return this.post('delete', { paths, ...yes(confirmed) });
+		return this.post('delete', { paths, confirmed });
 	}
 
 	saveDetails(path: string, alt: string, caption: string): Promise<MediaFile> {
@@ -90,7 +90,7 @@ export class Api {
 	}
 
 	editImage(path: string, change: ImageChange, confirmed = false): Promise<MediaFile> {
-		const values = Object.entries({ path, ...change, ...yes(confirmed) }).filter(([, value]) => value !== null);
+		const values = Object.entries({ path, ...change, confirmed }).filter(([, value]) => value !== null);
 
 		return this.post('image/edit', Object.fromEntries(values));
 	}
@@ -180,11 +180,6 @@ export class Api {
 			request.send(body);
 		});
 	}
-}
-
-/** The user agreed to what the library asked. */
-function yes(confirmed: boolean): { confirmed?: true } {
-	return confirmed ? { confirmed: true } : {};
 }
 
 /** For an answer that is not the library's own. 419 is what Laravel says to an old CSRF token. */

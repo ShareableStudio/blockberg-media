@@ -7,7 +7,7 @@
  * @license   MIT (see LICENSE)
  */
 
-import type { CsrfHeader, FolderPage, ImageChange, MediaFile, MediaFolder, Settings } from './types';
+import type { CsrfHeader, FolderPage, ImageChange, MediaFile, MediaFolder, Question, Settings } from './types';
 
 type Values = Record<string, string | number | boolean | string[] | null | object>;
 
@@ -15,6 +15,8 @@ export class ApiError extends Error {
 	constructor(
 		readonly code: string,
 		message: string,
+		/** With the code `needs_confirmation`: the same request with `confirmed` goes on. */
+		readonly questions: Question[] = [],
 	) {
 		super(message);
 	}
@@ -67,28 +69,28 @@ export class Api {
 		return this.post('folder/create', { folder, name });
 	}
 
-	rename(path: string, name: string): Promise<MediaFile | MediaFolder> {
-		return this.post('rename', { path, name });
+	rename(path: string, name: string, confirmed = false): Promise<MediaFile | MediaFolder> {
+		return this.post('rename', { path, name, ...yes(confirmed) });
 	}
 
-	move(paths: string[], target: string): Promise<{ moved: { from: string; to: string }[] }> {
-		return this.post('move', { paths, target });
+	move(paths: string[], target: string, confirmed = false): Promise<{ moved: { from: string; to: string }[] }> {
+		return this.post('move', { paths, target, ...yes(confirmed) });
 	}
 
 	copy(paths: string[], target: string): Promise<unknown> {
 		return this.post('copy', { paths, target });
 	}
 
-	delete(paths: string[]): Promise<{ deleted: string[] }> {
-		return this.post('delete', { paths });
+	delete(paths: string[], confirmed = false): Promise<{ deleted: string[] }> {
+		return this.post('delete', { paths, ...yes(confirmed) });
 	}
 
 	saveDetails(path: string, alt: string, caption: string): Promise<MediaFile> {
 		return this.post('details', { path, alt, caption });
 	}
 
-	editImage(path: string, change: ImageChange): Promise<MediaFile> {
-		const values = Object.entries({ path, ...change }).filter(([, value]) => value !== null);
+	editImage(path: string, change: ImageChange, confirmed = false): Promise<MediaFile> {
+		const values = Object.entries({ path, ...change, ...yes(confirmed) }).filter(([, value]) => value !== null);
 
 		return this.post('image/edit', Object.fromEntries(values));
 	}
@@ -180,6 +182,11 @@ export class Api {
 	}
 }
 
+/** The user agreed to what the library asked. */
+function yes(confirmed: boolean): { confirmed?: true } {
+	return confirmed ? { confirmed: true } : {};
+}
+
 /** For an answer that is not the library's own. 419 is what Laravel says to an old CSRF token. */
 function codeOf(status: number): string {
 	return { 401: 'access_denied', 403: 'access_denied', 413: 'too_large', 419: 'csrf' }[status] ?? 'server';
@@ -197,6 +204,10 @@ function answer<T>(status: number, text: string): T {
 		return data as T;
 	}
 
-	const { error, code } = (data ?? {}) as { error?: unknown; code?: unknown };
-	throw new ApiError(typeof code === 'string' ? code : codeOf(status), typeof error === 'string' ? error : '');
+	const { error, code, questions } = (data ?? {}) as { error?: unknown; code?: unknown; questions?: unknown };
+	throw new ApiError(
+		typeof code === 'string' ? code : codeOf(status),
+		typeof error === 'string' ? error : '',
+		code === 'needs_confirmation' && Array.isArray(questions) ? (questions as Question[]) : [],
+	);
 }

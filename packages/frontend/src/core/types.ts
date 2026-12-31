@@ -76,6 +76,16 @@ export interface ImageChange {
 	asCopy: boolean;
 }
 
+/** What the user has to confirm before something is done. The texts are plain text, in the language of the application. */
+export interface Question {
+	text: string;
+	lines: { text: string; url: string | null }[];
+	button: string | null;
+	/** Of the library itself, so the screens say it in their own language. */
+	code?: 'hidden_files';
+	count?: number;
+}
+
 /** A second token, for a framework that checks one of its own before the library is asked. */
 export interface CsrfHeader {
 	header: string;

@@ -7,11 +7,13 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { largestBox, moveBox, resizeBox, toPixels, type Corner } from '../../core/crop';
-import type { MediaFile } from '../../core/types';
+import type { MediaFile, Question } from '../../core/types';
 import { useMedia } from '../context';
+import { goOnText, questionsOf } from '../questions';
 import AppIcon from './AppIcon.vue';
+import QuestionList from './QuestionList.vue';
 
 const props = defineProps<{ file: MediaFile }>();
 const emit = defineEmits<{ close: [] }>();
@@ -25,7 +27,7 @@ const SHAPES = [
 ];
 const SIDES = [1920, 1280, 800];
 
-const { library, t, attempt } = useMedia();
+const { library, t, explain } = useMedia();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLElement>();
 const room = ref({ width: 1, height: 1 });
@@ -35,6 +37,9 @@ const flipped = ref(false);
 const shape = ref(0);
 const longestSide = ref(0);
 const isSaving = ref(false);
+const cancelButton = ref<HTMLButtonElement>();
+const questions = ref<Question[]>([]);
+const problem = ref('');
 
 // Time and size, so a picture edited before is not shown from the cache.
 const source = `${props.file.url}${props.file.url.includes('?') ? '&' : '?'}v=${props.file.modified}-${props.file.size}`;
@@ -133,31 +138,53 @@ function press(event: KeyboardEvent): void {
 
 async function save(asCopy: boolean): Promise<void> {
 	isSaving.value = true;
-	const saved = await attempt(() =>
-		library.editImage(props.file, {
-			rotate: rotate.value,
-			flipHorizontal: mirrored.value,
-			flipVertical: flipped.value,
-			crop: crop.value,
-			maxWidth: limit.value,
-			maxHeight: limit.value,
-			asCopy,
-		}),
-	);
-	isSaving.value = false;
-	if (saved) {
+	problem.value = '';
+	const change = {
+		rotate: rotate.value,
+		flipHorizontal: mirrored.value,
+		flipVertical: flipped.value,
+		crop: crop.value,
+		maxWidth: limit.value,
+		maxHeight: limit.value,
+		asCopy,
+	};
+	try {
+		await library.editImage(props.file, change, !asCopy && questions.value.length > 0);
+		dialog.value?.close();
+	} catch (error) {
+		questions.value = questionsOf(error);
+		problem.value = questions.value.length > 0 ? '' : explain(error);
+	} finally {
+		isSaving.value = false;
+	}
+	if (questions.value.length > 0) {
+		await nextTick();
+		cancelButton.value?.focus();
+	}
+}
+
+/** The first Cancel, or Escape, answers the question; what was edited stays. */
+function cancel(event: Event): void {
+	if (questions.value.length > 0) {
+		event.preventDefault();
+		questions.value = [];
+	} else if (event.type === 'click') {
 		dialog.value?.close();
 	}
 }
 </script>
 
 <template>
-	<dialog ref="dialog" class="editor" :aria-label="t('editImage')" @close="emit('close')">
+	<dialog ref="dialog" class="editor" :aria-label="t('editImage')" @cancel="cancel" @close="emit('close')">
 		<div class="editor-bar is-top">
 			<strong>{{ file.name }}</strong>
-			<button type="button" class="button" @click="dialog?.close()">{{ t('cancel') }}</button>
+			<button ref="cancelButton" type="button" class="button" @click="cancel">{{ t('cancel') }}</button>
 			<button v-if="library.may('Copy')" type="button" class="button" :disabled="!isChanged || isSaving" @click="save(true)">{{ t('saveCopy') }}</button>
-			<button type="button" class="button is-main" :disabled="!isChanged || isSaving" @click="save(false)">{{ t('save') }}</button>
+			<button type="button" class="button is-main" :disabled="!isChanged || isSaving" @click="save(false)">
+				{{ questions.length > 0 ? goOnText(questions, t) : t('save') }}
+			</button>
+			<QuestionList v-if="questions.length > 0" :questions="questions" />
+			<p v-if="problem" role="alert" class="problem">{{ problem }}</p>
 		</div>
 		<div class="editor-stage">
 			<div ref="stage" class="editor-room">

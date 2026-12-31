@@ -445,7 +445,7 @@ describe('changes', () => {
 
 		await files.renameFile(file('a.png'), 'new.png');
 
-		expect(api.rename).toHaveBeenCalledWith('a.png', 'new.png');
+		expect(api.rename).toHaveBeenCalledWith('a.png', 'new.png', false);
 		expect(ids(files.chosen)).toEqual(['new.png']);
 		expect(files.foldersChanged).toBe(0);
 		expect(api.items.mock.calls.length).toBe(calls + 1);
@@ -456,7 +456,7 @@ describe('changes', () => {
 
 		await files.renameFolder(folder('sub'), 'other');
 
-		expect(api.rename).toHaveBeenCalledWith('sub', 'other');
+		expect(api.rename).toHaveBeenCalledWith('sub', 'other', false);
 		expect(files.foldersChanged).toBe(1);
 	});
 
@@ -465,7 +465,7 @@ describe('changes', () => {
 
 		await files.move(['a.png'], 'sub');
 
-		expect(api.move).toHaveBeenCalledWith(['a.png'], 'sub');
+		expect(api.move).toHaveBeenCalledWith(['a.png'], 'sub', false);
 		expect(files.foldersChanged).toBe(0);
 	});
 
@@ -514,7 +514,7 @@ describe('changes', () => {
 
 		await files.delete(['a.png', 'b.png']);
 
-		expect(api.delete).toHaveBeenCalledWith(['a.png', 'b.png']);
+		expect(api.delete).toHaveBeenCalledWith(['a.png', 'b.png'], false);
 		expect(files.chosen).toEqual([]);
 		expect(files.foldersChanged).toBe(0);
 		expect(api.items.mock.calls.length).toBe(calls + 1);
@@ -610,7 +610,7 @@ describe('changes', () => {
 
 		await files.editImage(file('a.png'), change);
 
-		expect(api.editImage).toHaveBeenCalledWith('a.png', change);
+		expect(api.editImage).toHaveBeenCalledWith('a.png', change, false);
 		expect(ids(files.chosen)).toEqual(['a-copy.png']);
 	});
 

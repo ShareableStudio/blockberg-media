@@ -62,6 +62,8 @@ not know is declared with:
   extension nor by MIME type. A file of an added type whose content starts with `<` is refused too
 - With `kind` `image`, PHP has to be able to read the size of the picture, because `maxPixels` is checked. If it can't,
   as with HEIC before PHP 8.5, use `document`
+- A type with the MIME type or the content of a JPEG, PNG, GIF, WebP, AVIF or BMP is checked and treated as such a picture,
+  whatever its `kind`
 - A bmp has no thumbnail and can't be edited: the browser shows the file itself
 - Old Office files can hold macros, and archives can hold anything: what is inside is not checked
 

@@ -13,7 +13,11 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Security;
 
-/** A kind of file the library knows. */
+/**
+ * A kind of file the library knows.
+ *
+ * @internal
+ */
 final class FileType
 {
     /**
@@ -35,10 +39,19 @@ final class FileType
     ) {
     }
 
-    /** Whether it is a picture made of pixels, so with a size, a thumbnail and an editor. */
+    /**
+     * Whether it is a picture made of pixels, so with a size, a thumbnail and an editor. The MIME type decides, also when
+     * an application declares it as a document.
+     */
     public function isRaster(): bool
     {
-        return $this->kind === 'image' && $this->mime !== 'image/svg+xml';
+        return self::hasPixels($this->mime) || ($this->kind === 'image' && $this->mime !== 'image/svg+xml');
+    }
+
+    /** The pictures the library knows, among them all that its image drivers can open. */
+    public static function hasPixels(string $mime): bool
+    {
+        return in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-ms-bmp'], true);
     }
 
     /**

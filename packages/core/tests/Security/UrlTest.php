@@ -27,6 +27,7 @@ use Blockberg\Media\Tests\Support\FakeFetcher;
 use Blockberg\Media\Tests\Support\Files;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\MediaTestCase;
+use Blockberg\Media\Tests\Support\Moving;
 use Blockberg\Media\Tests\Support\Requests;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -446,6 +447,7 @@ final class UrlTest extends MediaTestCase
     public static function filesPhpNamesInItsOwnWay(): iterable
     {
         yield 'bmp' => ['bmp', static fn (): string => Images::bmp()];
+        yield 'moving png, image/apng since PHP 8.6' => ['png', static fn (): string => Moving::png(40, 30)];
         yield 'rar' => ['rar', static fn (): string => Files::rar()];
     }
 

@@ -24,13 +24,16 @@ export function text(locale: Locale, key: TextKey, values: Record<string, string
 	return fill(TEXTS[locale][key], values);
 }
 
-/** The server explains itself in English only, so its own words are shown to English readers alone. */
+/**
+ * The server explains itself in English only, so its own words are shown to English readers alone. The reason of a
+ * refusal comes from the application, in the language of its users.
+ */
 export function errorText(locale: Locale, error: unknown): string {
 	const { errors } = TEXTS[locale];
 	if (!(error instanceof ApiError)) {
 		return errors.server;
 	}
-	if (locale === 'en' && error.message !== '') {
+	if ((locale === 'en' || error.code === 'refused') && error.message !== '') {
 		return error.message;
 	}
 

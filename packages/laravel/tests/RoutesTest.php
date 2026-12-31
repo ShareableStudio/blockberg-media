@@ -192,7 +192,7 @@ final class RoutesTest extends TestCase
         $response->assertHeader('Content-Type', 'text/html; charset=utf-8');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Referrer-Policy', 'same-origin');
-        $response->assertHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+        $response->assertHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
         self::assertStringContainsString('<div id="app"></div>', (string) $response->getContent());
     }
 

@@ -19,7 +19,7 @@ use Blockberg\Media\Exception\FloeException;
 final readonly class Line
 {
     /** http(s) with a host, or a path of the same site. `//host`, `/\host` and `/<tab>/host` lead to another site. */
-    private const ADDRESS = '~^(?:https?://(?=[^/?#])|/(?!/))[^\\\\\x{00}-\x{20}\x{7F}-\x{A0}]*\z~iu';
+    private const ADDRESS = '~^(?:https?://(?=(?:[^/?#@]*@)?+[^/?#@:])|/(?!/))[^\\\\\x{00}-\x{20}\x{7F}-\x{A0}]*\z~iu';
 
     /**
      * @param string|null $url `https://…`, `http://…`, or a path of the same site such as `/pages/12`

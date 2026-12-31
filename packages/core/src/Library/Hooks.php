@@ -15,6 +15,7 @@ namespace Blockberg\Media\Library;
 
 use Blockberg\Media\Exception\ConfirmationException;
 use Blockberg\Media\Exception\FloeException;
+use Blockberg\Media\Exception\MediaException;
 use Blockberg\Media\Exception\RefusedException;
 use Blockberg\Media\Floe\Answer;
 use Blockberg\Media\Floe\BeforeDelete;
@@ -113,7 +114,12 @@ final class Hooks
         $refusal = null;
         $questions = [];
         foreach ($this->floes as $floe) {
-            $answer = $floe instanceof $part ? $question($floe) : null;
+            try {
+                $answer = $floe instanceof $part ? $question($floe) : null;
+            } catch (MediaException $error) {
+                // Such as a path the floe made. It is a mistake for the log, not something the user did.
+                throw new FloeException(sprintf('%s failed: %s', $floe::class, $error->getMessage()), 0, $error);
+            }
             if ($answer?->isRefusal) {
                 $refusal ??= $answer;
             } elseif ($answer !== null) {

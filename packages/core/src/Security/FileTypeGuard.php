@@ -36,6 +36,12 @@ final class FileTypeGuard
     private const SCRIPT_PART = '/^(php\d*|phtml|phps|pht|phar|inc|cgi|fcgi|pl|py|pyc|rb|sh|bash|bat|cmd|com|exe|dll|msi|jar'
         . '|asp|aspx|ashx|asmx|cer|asa|cfm|jsp|jspx|jspf|shtml|shtm|stm|html?|xhtml|xht|js|mjs|hta|vbs|ps1|htaccess|config|ini)$/i';
 
+    /**
+     * The same, refused since 1.1 and for new names only: a file that was stored before stays in the library. With
+     * `var` some servers send the page that is written in the file, with `asis` even its headers.
+     */
+    private const NEW_SCRIPT_PART = '/^(phtm|cshtml?|vbhtml?|cfc|cfml|lua|tcl|var|asis)$/i';
+
     private const PIECE_BYTES = 1048576;
     private const OVERLAP_BYTES = 64;
 
@@ -93,6 +99,11 @@ final class FileTypeGuard
         return preg_match(self::SCRIPT_PART, $extension) === 1;
     }
 
+    public static function isScriptForNewFiles(string $extension): bool
+    {
+        return preg_match(self::NEW_SCRIPT_PART, $extension) === 1;
+    }
+
     /**
      * @return array<string, FileType> by extension
      */
@@ -112,7 +123,7 @@ final class FileTypeGuard
      */
     public function checkFileName(StoragePath $file): FileType
     {
-        if ($this->hasScriptPart($file->name())) {
+        if ($this->hasScriptPart($file->name()) || $this->hasScriptPart($file->name(), self::isScriptForNewFiles(...))) {
             throw new FileTypeException('A name with the extension of a script is not allowed.');
         }
 
@@ -249,10 +260,14 @@ final class FileTypeGuard
         }
     }
 
-    private function hasScriptPart(string $name): bool
+    /**
+     * @param (\Closure(string): bool)|null $test
+     */
+    private function hasScriptPart(string $name, ?\Closure $test = null): bool
     {
+        $test ??= self::isScript(...);
         foreach (array_slice(explode('.', $name), 1) as $part) {
-            if (self::isScript(trim($part))) {
+            if ($test(trim($part))) {
                 return true;
             }
         }

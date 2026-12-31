@@ -389,7 +389,7 @@ function showDetails(event: MouseEvent): void {
 				<button type="button" class="button is-main" @click="fileField?.click()"><AppIcon name="upload" />{{ t('upload') }}</button>
 				<input ref="fileField" type="file" multiple hidden :accept="accept" @change="pickFiles" />
 			</template>
-			<button v-if="picker !== null" type="button" class="button is-quiet is-square" :aria-label="t('close')" @click="context.leave()">
+			<button v-if="picker !== null && !picker.hasFrame" type="button" class="button is-quiet is-square" :aria-label="t('close')" @click="context.leave()">
 				<AppIcon name="close" />
 			</button>
 		</header>

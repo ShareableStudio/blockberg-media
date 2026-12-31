@@ -47,7 +47,7 @@ describe('say', () => {
 
 	it('sends the request of the picker', () => {
 		const { window: other, post } = target();
-		const message: FromPicker = { type: 'open', request: { multiple: true, types: ['image'], folder: 'a', csrf: { header: 'X-A', token: 't' } } };
+		const message: FromPicker = { type: 'open', request: { multiple: true, types: ['image'], folder: 'a', csrf: { header: 'X-A', token: 't' }, hasFrame: false } };
 
 		say(other, message);
 

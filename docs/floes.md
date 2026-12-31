@@ -104,6 +104,18 @@ final class PhotosAsWebp implements ChangesUploads
         } finally {
             unlink($target);
         }
+    }
+}
+```
+
+- `null` leaves the file as it is. `$images` is `null` on a server without GD and Imagick
+- `$upload->isAnimated()` says whether it is a moving GIF, WebP or PNG; the image drivers would keep only the first picture
+- For large content, such as a video, write a temporary file and give `ChangedUpload::fromFile($path, $name)`. The library
+  takes that file over and deletes it, also when the upload is refused
+- What you give back is checked like an upload: name, type, content, `maxBytes` and `maxPixels`. When it fails, the upload
+  is refused
+- An exception of the image driver refuses the upload too. Catch it to store the file unchanged
+- With several floes, each gets what the one before it made. The floes for names have run already
 
 ### Before something is changed
 
@@ -147,14 +159,6 @@ final class AskBeforeDeletingUsedFiles implements BeforeDelete
 }
 ```
 
-- `null` leaves the file as it is. `$images` is `null` on a server without GD and Imagick
-- `$upload->isAnimated()` says whether it is a moving GIF, WebP or PNG; the image drivers would keep only the first picture
-- For large content, such as a video, write a temporary file and give `ChangedUpload::fromFile($path, $name)`. The library
-  takes that file over and deletes it, also when the upload is refused
-- What you give back is checked like an upload: name, type, content, `maxBytes` and `maxPixels`. When it fails, the upload
-  is refused
-- An exception of the image driver refuses the upload too. Catch it to store the file unchanged
-- With several floes, each gets what the one before it made. The floes for names have run already
 - `$items` is a list of `StoredItem`, everything that was chosen, in one call. `$item->path->value` is the path, such as
   `images/cat.jpg`
 - All texts are plain text, not HTML, and are shown as they are: write them in the language of your users

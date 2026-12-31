@@ -5,7 +5,7 @@ The defaults are the strict ones.
 | Risk | What the library does |
 |---|---|
 | Forgotten sign-in | Refuses everything until `access` is given |
-| Uploading code | Allows a list of types, compares the content with the extension (new Office files: only that they are ZIP files), and refuses names such as `a.php.jpg`. Old Office files and archives are off; types of your own can't be ones that run |
+| Uploading code | Allows a list of types, compares the content with the extension (new Office files: only that they are ZIP files), and refuses names such as `a.php.jpg` and `a.var.txt`. Old Office files and archives are off; types of your own can't be ones that run |
 | Running an uploaded file | Writes an `.htaccess` for Apache. **nginx needs the rule below** |
 | Leaving the folder | Refuses `..`, hidden files and symbolic links |
 | SVG with script | Refuses SVG. With `allowSvg: true` it is cleaned |

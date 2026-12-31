@@ -54,12 +54,10 @@ abstract class S3TestCase extends MediaTestCase
     protected function tearDown(): void
     {
         foreach ($this->buckets as $bucket) {
-            $results = [];
+            // One after the other: the test server keeps folders on a disk, and may leave one behind when what is in it
+            // is deleted at the same moment.
             foreach (array_reverse($this->objectKeys($bucket)) as $key) {
-                $results[] = $this->s3->deleteObject(['Bucket' => $bucket, 'Key' => $key]);
-            }
-            foreach ($results as $result) {
-                $result->resolve();
+                $this->s3->deleteObject(['Bucket' => $bucket, 'Key' => $key])->resolve();
             }
             $this->s3->deleteBucket(['Bucket' => $bucket])->resolve();
         }

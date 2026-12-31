@@ -14,9 +14,14 @@ import { useMedia } from '../context';
 import AppIcon from './AppIcon.vue';
 import FilePreview from './FilePreview.vue';
 
-const emit = defineEmits<{ use: [file: MediaFile]; delete: [] }>();
+const emit = defineEmits<{ use: [file: MediaFile]; delete: []; menu: [event: MouseEvent, file: MediaFile] }>();
 
 const { library, locale, t } = useMedia();
+
+defineExpose({
+	focusFile: (file: MediaFile) => tileAt(library.files.findIndex(({ id }) => id === file.id))?.focus({ preventScroll: true }),
+});
+
 const list = ref<HTMLElement>();
 const focused = ref('');
 
@@ -80,7 +85,11 @@ function columns(): number {
 async function focus(index: number): Promise<void> {
 	focused.value = library.files[index]?.id ?? '';
 	await nextTick();
-	(list.value?.children[index] as HTMLElement | undefined)?.focus();
+	tileAt(index)?.focus();
+}
+
+function tileAt(index: number): HTMLElement | undefined {
+	return list.value?.children[index] as HTMLElement | undefined;
 }
 </script>
 
@@ -96,6 +105,7 @@ async function focus(index: number): Promise<void> {
 			:tabindex="file.id === tabStop ? 0 : -1"
 			@click="click($event, file)"
 			@dblclick="emit('use', file)"
+			@contextmenu="emit('menu', $event, file)"
 			@focus="focused = file.id"
 			@keydown="press($event, index)"
 		>

@@ -42,6 +42,7 @@
   "hiddenFile": "This also deletes 1 file of a type that is not shown here.",
   "hiddenFiles": "This also deletes {count} files of types that are not shown here.",
   "goOn": "Go on anyway",
+  "information": "Information",
   "download": "Download",
   "copyAddress": "Copy address",
   "copied": "Copied",

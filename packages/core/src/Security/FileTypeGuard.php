@@ -197,6 +197,7 @@ final class FileTypeGuard
     public function extensionOf(TemporaryFile $file): ?string
     {
         $detected = (new \finfo(FILEINFO_MIME_TYPE))->file($file->path);
+        $detected = $detected === 'image/apng' ? 'image/png' : $detected;
         foreach ($this->types as $extension => $type) {
             if ($type->mime === $detected || $type->detected[0] === $detected) {
                 return $extension;

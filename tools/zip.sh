@@ -7,7 +7,8 @@
 # @link      https://blockberg.dev
 # @license   MIT (see LICENSE)
 
-# Packs the plain PHP example with its libraries, ready to unpack into htdocs. Run by `make zip`.
+# Packs the plain PHP example with its libraries, ready to unpack into htdocs. Run by `make zip`, and with the
+# version by the release workflow.
 set -eu
 
 target=runtime/zip/blockberg-media
@@ -25,7 +26,8 @@ COMPOSER_MIRROR_PATH_REPOS=1 composer update --working-dir="$target" --no-dev --
 
 # Later updates come from Packagist.
 php -r '$f = $argv[1]; $c = json_decode(file_get_contents($f), true); unset($c["repositories"]);
-	file_put_contents($f, json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");' "$target/composer.json"
+	if ($argv[2] !== "") { $c["require"]["blockberg/media"] = "^" . substr($argv[2], 1) . (str_contains($argv[2], "-") ? "@alpha" : ""); }
+	file_put_contents($f, json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");' "$target/composer.json" "${1:-}"
 rm "$target/composer.lock"
 
 # The libraries are for PHP to read, not for visitors.

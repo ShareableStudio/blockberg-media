@@ -68,4 +68,5 @@ make cs-fix                     # php-cs-fixer: PSR-12, strict types, file heade
 - State what was verified and what was not
 - Commit when asked. Pushing, tagging, publishing and opening pull requests: ask first
 - This repository is public: no private names, local paths or internal references anywhere, commits included
+- Before a release read `.claude/reference/releasing.md`
 - Personal settings go in `.claude/settings.local.json` (git-ignored). `AGENTS.md` is a symlink to this file

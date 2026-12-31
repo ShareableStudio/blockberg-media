@@ -2,7 +2,7 @@
 
 A free file manager and media library for any PHP app. Works with any editor, or none.
 
-> **In development.** Not released yet.
+> **Alpha.** It works and is tested, but may still change before 1.0.
 
 - Folders, search, upload by dropping, alt texts, and a picture editor: crop, turn, mirror, make smaller
 - A picker for your forms and for TinyMCE, CKEditor and Tiptap

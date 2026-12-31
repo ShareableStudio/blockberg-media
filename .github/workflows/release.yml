@@ -1,0 +1,113 @@
+# This file is part of Blockberg Media.
+#
+# @copyright 2026 Shareable.Studio
+# @author    Yang <yang@shareable.studio>
+# @link      https://blockberg.dev
+# @license   MIT (see LICENSE)
+
+# Releases every package when a version tag is pushed: v1.2.3-alpha.1 from a release/vX.Y.Z branch, v1.2.3 from main.
+# Runs CI, builds the packages, sends them to the read-only repositories Packagist reads, and makes the GitHub release.
+# Started by hand it only builds, to look at the result. Needs the secret SPLIT_TOKEN: see
+# .claude/reference/releasing.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Version and branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check
+        if: github.ref_type == 'tag'
+        run: |
+          version=${GITHUB_REF_NAME%%-*}
+          case "$GITHUB_REF_NAME" in
+            *-*) branch="origin/release/$version" ;;
+            *) branch=origin/main ;;
+          esac
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "$branch"; then
+            echo "::error::$GITHUB_REF_NAME has to be on $branch"
+            exit 1
+          fi
+
+  ci:
+    name: CI
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Packages
+    needs: ci
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-alpha.0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - run: npm ci && npm run build
+        working-directory: packages/frontend
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.2'
+          extensions: dom, fileinfo, mbstring, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Make the zip
+        run: sh tools/zip.sh "$TAG"
+
+      - name: Make the packages
+        run: node tools/release/build.mjs "$TAG"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            runtime/release
+            runtime/blockberg-media.zip
+          include-hidden-files: true
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: runtime
+
+      - name: Send to the read-only repositories
+        env:
+          SPLIT_TOKEN: ${{ secrets.SPLIT_TOKEN }}
+        run: tools/release/push.sh "$GITHUB_REF_NAME"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" $kind \
+            --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)." \
+            runtime/blockberg-media.zip

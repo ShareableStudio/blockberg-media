@@ -7,7 +7,7 @@
  * @license   MIT (see LICENSE)
  */
 
-import { expect, openLibrary, places, test, type Disk } from './support';
+import { expect, expectNameAndCloseAfterScrolling, LONG_NAME, openLibrary, places, test, type Disk } from './support';
 import { makePng, quarters, solid } from './png';
 
 const WIDE = { width: 1280, height: 800 };
@@ -51,6 +51,20 @@ for (const [size, viewport] of Object.entries({ 'a wide': WIDE, 'a narrow': NARR
 			await expect(screens.root).toContainText('Nothing chosen');
 			expect(await places(page), 'Clear was pressed').toEqual(before);
 		}
+	});
+}
+
+for (const [what, name] of Object.entries({ 'a short name': 'cat.png', 'a very long name': LONG_NAME })) {
+	test(`keeps the name and the button to close on top of the scrolled details, with ${what}`, async ({ page, lib, disk }) => {
+		disk.put(name, quarters(60, 40));
+		await page.setViewportSize({ width: 1280, height: 500 });
+		const screens = await openLibrary(page, lib);
+		await screens.choose(name);
+
+		await expectNameAndCloseAfterScrolling(screens);
+
+		await screens.details.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(screens.details).toHaveCount(0);
 	});
 }
 

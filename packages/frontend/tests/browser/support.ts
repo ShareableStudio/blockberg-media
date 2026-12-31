@@ -217,6 +217,72 @@ export class Screens {
 	}
 }
 
+/** A name as long as people really upload them, several lines in the details. */
+export const LONG_NAME = `${'a-very-long-name-'.repeat(11)}.png`;
+
+/** The details let the second click of a double click through for a moment: wait until they take every touch themselves. */
+export async function detailsTakeTouches(screens: Screens): Promise<void> {
+	await expect(screens.details).toBeVisible();
+	await expect(screens.details).toHaveCSS('pointer-events', 'auto');
+}
+
+/** Scrolls the details to their end, and expects the name and the button to close them on top, with nothing over them. */
+export async function expectNameAndCloseAfterScrolling(screens: Screens): Promise<void> {
+	const { details } = screens;
+	await detailsTakeTouches(screens);
+	expect(await details.evaluate((panel) => {
+		panel.scrollTop = panel.scrollHeight;
+
+		return panel.scrollTop;
+	}), 'The panel scrolls').toBeGreaterThan(50);
+
+	const top = ((await details.boundingBox()) as { y: number }).y;
+	for (const item of [details.getByRole('heading'), details.getByRole('button', { name: 'Close', exact: true })]) {
+		const box = (await item.boundingBox()) as { y: number };
+		expect(box.y).toBeGreaterThanOrEqual(top);
+		expect(box.y).toBeLessThan(top + 30);
+		expect(await item.evaluate((element) => {
+			const { x, y, width, height } = element.getBoundingClientRect();
+			const there = document.elementFromPoint(x + width / 2, y + height / 2);
+
+			return there !== null && element.contains(there);
+		}), 'Nothing lies over it').toBe(true);
+	}
+}
+
+/** Goes back with Shift+Tab from the end of the scrolled details to the button that closes them: what the name covers on the way. */
+export async function coveredOnTheWayBack(screens: Screens): Promise<string[]> {
+	const { details, page } = screens;
+	await details.locator('.details-actions .button').last().focus();
+	const start = await details.evaluate((panel) => (panel.scrollTop = panel.scrollHeight));
+	const covered: string[] = [];
+	let hasArrived = false;
+	for (let step = 0; step < 20 && !hasArrived; step++) {
+		await page.keyboard.press('Shift+Tab');
+		const at = await details.evaluate((panel) => {
+			const element = document.activeElement as HTMLElement;
+			const head = panel.querySelector('.details-head') as HTMLElement;
+
+			return {
+				isInside: panel.contains(element),
+				isInHead: head.contains(element),
+				name: element.textContent?.trim() || element.tagName.toLowerCase(),
+				hidden: head.getBoundingClientRect().bottom - element.getBoundingClientRect().top,
+				height: element.getBoundingClientRect().height,
+			};
+		});
+		expect(at.isInside, 'The focus is in the details').toBe(true);
+		hasArrived = at.isInHead;
+		if (!hasArrived && at.hidden > 0.5) {
+			covered.push(`${at.name}: ${at.hidden.toFixed(0)} of ${at.height.toFixed(0)} pixels`);
+		}
+	}
+	expect(hasArrived, 'The button to close is reached').toBe(true);
+	expect(await details.evaluate((panel) => panel.scrollTop), 'The panel had to scroll back').toBeLessThan(start);
+
+	return covered;
+}
+
 /** Where every folder card and every tile is, and how large. */
 export async function places(page: Page): Promise<string[]> {
 	return page.locator('.folder, .tile').evaluateAll((items) => items.map((item) => {

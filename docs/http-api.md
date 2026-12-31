@@ -80,10 +80,11 @@ is a 409:
 ] }
 ```
 
-Show all of them, then send the same request with `confirmed: true`. It may still be refused.
+Show all of them, then send the same request with `confirmed: true`. It may still be refused. `confirmed` is read from
+the body of the `POST` only, never from the address.
 
 - All texts are plain text: escape them. `url` is `null`, an http(s) address or a path that starts with `/`
 - `button` is the text of the button to go on, or `null`. With more than one question use your own
 - A question of the library itself has a `code`, so you can say it in your own language. There is one: `hidden_files`,
-  when a folder to delete has `count` files of types the library doesn't show. Files with a name that starts with a dot
-  are not counted
+  when a folder to delete has `count` files of types the library doesn't show. Files with a name the
+  library can't use are not counted, though they are deleted too: see [Blockberg Floes](floes.md#before-something-is-changed)

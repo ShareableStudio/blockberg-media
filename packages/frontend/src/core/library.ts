@@ -26,6 +26,8 @@ export class Library {
 	folders: MediaFolder[] = [];
 	files: MediaFile[] = [];
 	can: Permission[] = [];
+	/** The folder those are for: another one may be on its way. */
+	private canIn: string | null = null;
 	total = 0;
 	page = 1;
 	pages = 1;
@@ -85,8 +87,9 @@ export class Library {
 		this.loading = true;
 		this.failure = null;
 		try {
+			const { folder } = this;
 			const result = await this.api.items({
-				folder: this.folder,
+				folder,
 				search: this.search,
 				type: this.kind === '' ? this.types.join(',') : this.kind,
 				page,
@@ -98,6 +101,7 @@ export class Library {
 			}
 
 			this.can = result.can;
+			this.canIn = folder;
 			this.folders = result.folders;
 			this.files = page === 1 ? result.files : withoutRepeats([...this.files, ...result.files]);
 			this.total = result.total;
@@ -119,9 +123,9 @@ export class Library {
 		return this.can.includes(permission);
 	}
 
-	/** What the user may do with the folders in this one, which need not be the one on the screen. */
+	/** What the user may do in a folder that need not be the one on the screen, or is still being opened. */
 	async permissionsIn(folder: string): Promise<Permission[]> {
-		return folder === this.folder ? this.can : (await this.api.items({ folder, perPage: 1 })).can;
+		return folder === this.canIn ? this.can : (await this.api.items({ folder, perPage: 1 })).can;
 	}
 
 	isEditable(file: MediaFile): boolean {

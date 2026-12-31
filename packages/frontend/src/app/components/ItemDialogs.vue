@@ -7,11 +7,11 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { parentOf } from '../../core/paths';
-import type { MediaFile, MediaFolder, Question } from '../../core/types';
+import type { MediaFile, MediaFolder } from '../../core/types';
 import { useMedia } from '../context';
-import { goOnText, questionsOf } from '../questions';
+import { goOnText, useQuestions } from '../questions';
 import AppDialog from './AppDialog.vue';
 import FolderNode from './FolderNode.vue';
 import QuestionList from './QuestionList.vue';
@@ -35,10 +35,17 @@ const target = ref(start);
 const dialog = ref<InstanceType<typeof AppDialog>>();
 const isBusy = ref(false);
 const problem = ref('');
-const input = computed(() => JSON.stringify([value.value, target.value]));
-const asked = ref<{ input: string; questions: Question[] } | null>(null);
-/** Only for what they were asked about: another name or folder has to be asked about again. */
-const questions = computed(() => (asked.value?.input === input.value ? asked.value.questions : []));
+const { questions, isHeld, ask } = useQuestions();
+/** Counts the changes: another name or folder has to be asked about again. */
+let changes = 0;
+watch(
+	[value, target],
+	() => {
+		changes++;
+		questions.value = [];
+	},
+	{ flush: 'sync' },
+);
 
 const view = computed(() => {
 	switch (task.type) {
@@ -79,13 +86,16 @@ function work(confirmed: boolean): Promise<unknown> {
 async function confirm(): Promise<void> {
 	isBusy.value = true;
 	problem.value = '';
-	const sent = input.value;
+	const sent = changes;
 	try {
 		await work(questions.value.length > 0);
 		dialog.value?.close();
 	} catch (error) {
-		asked.value = { input: sent, questions: questionsOf(error) };
-		problem.value = asked.value.questions.length > 0 ? '' : explain(error);
+		if (!ask(error)) {
+			problem.value = explain(error);
+		} else if (sent !== changes) {
+			questions.value = [];
+		}
 	} finally {
 		isBusy.value = false;
 	}
@@ -98,7 +108,7 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-	<AppDialog ref="dialog" :title="view.title" :action="questions.length > 0 ? goOnText(questions, t) : view.action" :busy="isBusy" :disabled="task.type === 'move' && target === start" @confirm="confirm" @close="emit('close')">
+	<AppDialog ref="dialog" :title="view.title" :action="questions.length > 0 ? goOnText(questions, t) : view.action" :busy="isBusy" :disabled="isHeld || (task.type === 'move' && target === start)" @confirm="confirm" @close="emit('close')">
 		<ul v-if="task.type === 'move'" class="tree dialog-tree">
 			<FolderNode path="" :name="t('library')" :selected="target" :without="task.paths" @select="target = $event" />
 		</ul>

@@ -9,9 +9,9 @@ This file is part of Blockberg Media.
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { largestBox, moveBox, resizeBox, toPixels, type Corner } from '../../core/crop';
-import type { MediaFile, Question } from '../../core/types';
+import type { MediaFile } from '../../core/types';
 import { useMedia } from '../context';
-import { goOnText, questionsOf } from '../questions';
+import { goOnText, useQuestions } from '../questions';
 import AppIcon from './AppIcon.vue';
 import QuestionList from './QuestionList.vue';
 
@@ -38,7 +38,9 @@ const shape = ref(0);
 const longestSide = ref(0);
 const isSaving = ref(false);
 const cancelButton = ref<HTMLButtonElement>();
-const questions = ref<Question[]>([]);
+const { questions, isHeld, ask } = useQuestions();
+/** It can't be stopped any more. */
+const isGoingOn = computed(() => isSaving.value && questions.value.length > 0);
 const problem = ref('');
 
 // Time and size, so a picture edited before is not shown from the cache.
@@ -86,11 +88,15 @@ const observer = new ResizeObserver(([entry]) => {
 });
 onMounted(() => {
 	dialog.value?.showModal();
+	window.addEventListener('keydown', escape);
 	if (stage.value) {
 		observer.observe(stage.value);
 	}
 });
-onBeforeUnmount(() => observer.disconnect());
+onBeforeUnmount(() => {
+	observer.disconnect();
+	window.removeEventListener('keydown', escape);
+});
 
 function turn(degrees: number): void {
 	rotate.value = (rotate.value + degrees + 360) % 360;
@@ -152,8 +158,9 @@ async function save(asCopy: boolean): Promise<void> {
 		await library.editImage(props.file, change, !asCopy && questions.value.length > 0);
 		dialog.value?.close();
 	} catch (error) {
-		questions.value = questionsOf(error);
-		problem.value = questions.value.length > 0 ? '' : explain(error);
+		if (!ask(error)) {
+			problem.value = explain(error);
+		}
 	} finally {
 		isSaving.value = false;
 	}
@@ -167,9 +174,18 @@ async function save(asCopy: boolean): Promise<void> {
 function cancel(event: Event): void {
 	if (questions.value.length > 0) {
 		event.preventDefault();
-		questions.value = [];
+		if (!isGoingOn.value) {
+			questions.value = [];
+		}
 	} else if (event.type === 'click') {
 		dialog.value?.close();
+	}
+}
+
+/** Before the browser sees it, which closes a dialog at the second Escape whatever the page says. */
+function escape(event: KeyboardEvent): void {
+	if (event.key === 'Escape') {
+		cancel(event);
 	}
 }
 </script>
@@ -178,9 +194,9 @@ function cancel(event: Event): void {
 	<dialog ref="dialog" class="editor" :aria-label="t('editImage')" @cancel="cancel" @close="emit('close')">
 		<div class="editor-bar is-top">
 			<strong>{{ file.name }}</strong>
-			<button ref="cancelButton" type="button" class="button" @click="cancel">{{ t('cancel') }}</button>
-			<button v-if="library.may('Copy')" type="button" class="button" :disabled="!isChanged || isSaving" @click="save(true)">{{ t('saveCopy') }}</button>
-			<button type="button" class="button is-main" :disabled="!isChanged || isSaving" @click="save(false)">
+			<button ref="cancelButton" type="button" class="button" :disabled="isGoingOn" @click="cancel">{{ t('cancel') }}</button>
+			<button v-if="library.may('Copy')" type="button" class="button" :disabled="!isChanged || isSaving || isHeld" @click="save(true)">{{ t('saveCopy') }}</button>
+			<button type="button" class="button is-main" :disabled="!isChanged || isSaving || isHeld" @click="save(false)">
 				{{ questions.length > 0 ? goOnText(questions, t) : t('save') }}
 			</button>
 			<QuestionList v-if="questions.length > 0" :questions="questions" />

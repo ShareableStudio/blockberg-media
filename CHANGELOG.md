@@ -9,6 +9,12 @@ Not released yet.
 
 - `blockberg/media-s3`: a Blockberg Floe that keeps the files on Amazon S3 or Cloudflare R2
 - Two new places for floes: `StoresFiles` and `StoresData`
+- More file types, off until you name them in the new option `moreTypes`: doc, xls, ppt, rtf, zip, rar, 7z and bmp. The same
+  option declares types of your own
+- `ResizeImages`, a floe that makes large pictures smaller on upload
+- Floes can change a new file before it is stored: `ChangesUploads`
+- A moving PNG can no longer be edited, as a moving GIF or WebP: it would stand still. More moving GIF and WebP files are
+  recognised
 
 ## 1.0.0
 

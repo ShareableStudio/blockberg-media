@@ -8,52 +8,62 @@
  */
 
 /*
- * The variables with the prefix --blockberg- are for themes and a contract: docs/theming.md lists them. This file only
+ * The variables with the prefix --blockberg-media- are for themes and a contract: docs/theming.md lists them. This file only
  * reads them, so a theme may set them before or after it. The names without the prefix are our own.
  */
 :root {
-	--ink: var(--blockberg-text, #111);
-	--paper: var(--blockberg-paper, #fff);
-	--main: var(--blockberg-main, var(--ink));
-	--on-main: var(--blockberg-main-text, var(--paper));
-	--selected: var(--blockberg-selected, var(--main));
-	--on-selected: var(--blockberg-selected-text, var(--on-main));
-	--quiet: var(--blockberg-quiet, #636363);
-	--line: var(--blockberg-line, #ddd);
-	--field: var(--blockberg-field, #8a8a8a);
-	--soft: var(--blockberg-soft, #f3f3f3);
-	--error: var(--blockberg-error, #b00020);
-	--focus: var(--blockberg-focus, #2f6bff);
-	--radius: var(--blockberg-radius, 8px);
-	--font: var(--blockberg-font, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+	--ink: var(--blockberg-media-text, #111);
+	--paper: var(--blockberg-media-paper, #fff);
+	--main: var(--blockberg-media-main, var(--ink));
+	--on-main: var(--blockberg-media-main-text, var(--paper));
+	--selected: var(--blockberg-media-selected, var(--main));
+	--on-selected: var(--blockberg-media-selected-text, var(--on-main));
+	--quiet: var(--blockberg-media-quiet, #636363);
+	--line: var(--blockberg-media-line, #ddd);
+	--field: var(--blockberg-media-field, #8a8a8a);
+	--soft: var(--blockberg-media-soft, #f3f3f3);
+	--error: var(--blockberg-media-error, #b00020);
+	--focus: var(--blockberg-media-focus, #2f6bff);
+	--radius: var(--blockberg-media-radius, 8px);
+	--font: var(--blockberg-media-font, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
 
-	--off: #767676;
-	--line-strong: #ccc;
-	--line-weak: #eee;
-	--soft-strong: #e8e8e8;
-	--error-soft: #fff0f1;
+	/* For browsers without color-mix(): the nearest colour a theme gave. */
+	--off: var(--blockberg-media-quiet, #767676);
+	--line-strong: var(--blockberg-media-line, #ccc);
+	--line-weak: var(--blockberg-media-line, #eee);
+	--soft-strong: var(--blockberg-media-soft, #e8e8e8);
+	--error-soft: var(--blockberg-media-soft, #fff0f1);
 	--ink-weak: #444;
 
 	/* The picture editor and what lies on a dark shade look the same in every theme. */
 	--dark: #111;
 	--light: #fff;
-	color-scheme: var(--blockberg-color-scheme, light);
+
+	/* Around what lies on top: a shadow can't be seen on a dark page. */
+	--edge: transparent;
+	color-scheme: var(--blockberg-media-color-scheme, light);
 }
 
 /* The greys follow the text and the paper of a theme. The shares give the greys above for #111 on #fff. */
 @supports (color: color-mix(in srgb, red, red)) {
 	:root {
-		--quiet: var(--blockberg-quiet, color-mix(in srgb, var(--ink) 65.55%, var(--paper)));
-		--line: var(--blockberg-line, color-mix(in srgb, var(--ink) 14.29%, var(--paper)));
-		--field: var(--blockberg-field, color-mix(in srgb, var(--ink) 49.16%, var(--paper)));
-		--soft: var(--blockberg-soft, color-mix(in srgb, var(--ink) 5.04%, var(--paper)));
+		--quiet: var(--blockberg-media-quiet, color-mix(in srgb, var(--ink) 65.55%, var(--paper)));
+		--line: var(--blockberg-media-line, color-mix(in srgb, var(--ink) 14.29%, var(--paper)));
+		--field: var(--blockberg-media-field, color-mix(in srgb, var(--ink) 49.16%, var(--paper)));
+		--soft: var(--blockberg-media-soft, color-mix(in srgb, var(--ink) 5.04%, var(--paper)));
 		--off: color-mix(in srgb, var(--quiet) 87.8%, var(--paper));
 		--line-strong: color-mix(in srgb, var(--ink) 8.33%, var(--line));
 		--line-weak: color-mix(in srgb, var(--line) 50%, var(--paper));
 		--soft-strong: color-mix(in srgb, var(--ink) 4.87%, var(--soft));
 		/* #ff0516 is no colour of ours: 6% of it on white is the pink #fff0f1. */
-		--error-soft: color-mix(in srgb, var(--blockberg-error, #ff0516) 6%, var(--paper));
+		--error-soft: color-mix(in srgb, var(--blockberg-media-error, #ff0516) 6%, var(--paper));
 		--ink-weak: color-mix(in srgb, var(--paper) 21.43%, var(--ink));
+	}
+}
+
+@supports (color: light-dark(red, red)) {
+	:root {
+		--edge: light-dark(transparent, var(--line));
 	}
 }
 
@@ -90,6 +100,11 @@ select,
 textarea {
 	font: inherit;
 	color: inherit;
+}
+
+::placeholder {
+	color: var(--off);
+	opacity: 1;
 }
 
 button,
@@ -1006,11 +1021,11 @@ select.input:hover {
 	border-radius: calc(var(--radius) * 1.75);
 	background: var(--paper);
 	color: var(--ink);
-	box-shadow: 0 20px 60px rgb(0 0 0 / 30%);
+	box-shadow: 0 0 0 1px var(--edge), 0 20px 60px rgb(0 0 0 / 30%);
 }
 
 .dialog::backdrop {
-	background: var(--blockberg-backdrop, rgb(0 0 0 / 50%));
+	background: var(--blockberg-media-backdrop, rgb(0 0 0 / 50%));
 }
 
 .dialog h2 {
@@ -1317,7 +1332,7 @@ select.input:hover {
 		z-index: 11;
 		inset: 0;
 		display: block;
-		background: var(--blockberg-backdrop, rgb(0 0 0 / 45%));
+		background: var(--blockberg-media-backdrop, rgb(0 0 0 / 45%));
 	}
 
 	.crumbs {
@@ -1356,7 +1371,7 @@ select.input:hover {
 		max-height: 88%;
 		border: 0;
 		border-radius: calc(var(--radius) * 2.25) calc(var(--radius) * 2.25) 0 0;
-		box-shadow: 0 -20px 60px rgb(0 0 0 / 30%);
+		box-shadow: 0 0 0 1px var(--edge), 0 -20px 60px rgb(0 0 0 / 30%);
 	}
 
 	.editor-bar {

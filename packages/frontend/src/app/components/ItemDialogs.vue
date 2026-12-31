@@ -34,6 +34,8 @@ const start = task.type === 'move' ? parentOf(task.paths[0] ?? '') : '';
 const target = ref(start);
 const dialog = ref<InstanceType<typeof AppDialog>>();
 const isBusy = ref(false);
+/** What was confirmed is being done, also when the name or folder is changed meanwhile. */
+const isGoingOn = ref(false);
 const problem = ref('');
 const { questions, isHeld, ask } = useQuestions();
 /** Counts the changes: another name or folder has to be asked about again. */
@@ -87,8 +89,9 @@ async function confirm(): Promise<void> {
 	isBusy.value = true;
 	problem.value = '';
 	const sent = changes;
+	isGoingOn.value = questions.value.length > 0;
 	try {
-		await work(questions.value.length > 0);
+		await work(isGoingOn.value);
 		dialog.value?.close();
 	} catch (error) {
 		if (!ask(error)) {
@@ -98,6 +101,7 @@ async function confirm(): Promise<void> {
 		}
 	} finally {
 		isBusy.value = false;
+		isGoingOn.value = false;
 	}
 	if (questions.value.length > 0) {
 		// Not on the button that goes on: a second press of Enter would confirm what nobody read.
@@ -108,7 +112,7 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-	<AppDialog ref="dialog" :title="view.title" :action="questions.length > 0 ? goOnText(questions, t) : view.action" :busy="isBusy" :disabled="isHeld || (task.type === 'move' && target === start)" @confirm="confirm" @close="emit('close')">
+	<AppDialog ref="dialog" :title="view.title" :action="questions.length > 0 ? goOnText(questions, t) : view.action" :busy="isBusy" :locked="isGoingOn" :disabled="isHeld || (task.type === 'move' && target === start)" @confirm="confirm" @close="emit('close')">
 		<ul v-if="task.type === 'move'" class="tree dialog-tree">
 			<FolderNode path="" :name="t('library')" :selected="target" :without="task.paths" @select="target = $event" />
 		</ul>

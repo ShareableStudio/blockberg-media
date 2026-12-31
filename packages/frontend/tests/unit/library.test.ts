@@ -614,6 +614,105 @@ describe('changes', () => {
 		expect(ids(files.chosen)).toEqual(['a-copy.png']);
 	});
 
+	const TURN: ImageChange = { rotate: 90, flipHorizontal: false, flipVertical: false, crop: null, maxWidth: null, maxHeight: null, asCopy: true };
+
+	describe.each([
+		['nothing', []],
+		['the file itself', ['a.png']],
+		['another file', ['b.png']],
+	])('with %s chosen', (_name, chosen) => {
+		it('chooses the renamed file', async () => {
+			const files = await shown();
+			files.chosen = chosen.map((id) => file(id));
+			api.rename.mockResolvedValueOnce(file('new.png'));
+
+			await files.renameFile(file('a.png'), 'new.png');
+
+			expect(ids(files.chosen)).toEqual(['new.png']);
+		});
+
+		it('chooses the edited picture', async () => {
+			const files = await shown();
+			files.chosen = chosen.map((id) => file(id));
+			api.editImage.mockResolvedValueOnce(file('a-copy.png'));
+
+			await files.editImage(file('a.png'), TURN);
+
+			expect(ids(files.chosen)).toEqual(['a-copy.png']);
+		});
+	});
+
+	it('keeps a choice of two when another file is renamed', async () => {
+		const files = await shown();
+		files.chosen = [file('b.png'), file('sub/c.png')];
+		api.rename.mockResolvedValueOnce(file('new.png'));
+
+		await files.renameFile(file('a.png'), 'new.png');
+
+		expect(ids(files.chosen)).toEqual(['b.png', 'sub/c.png']);
+	});
+
+	it('keeps a choice of three when another picture is edited', async () => {
+		const files = await shown();
+		files.chosen = [file('b.png'), file('sub/c.png'), file('d.png')];
+		api.editImage.mockResolvedValueOnce(file('a-copy.png'));
+
+		await files.editImage(file('a.png'), TURN);
+
+		expect(ids(files.chosen)).toEqual(['b.png', 'sub/c.png', 'd.png']);
+	});
+
+	it('goes on asking for a file that is renamed or edited, and for no other', async () => {
+		const files = await shown();
+		files.chosen = [file('b.png'), file('sub/c.png')];
+		files.asked = 'a.png';
+		api.rename.mockResolvedValueOnce(file('new.png'));
+		await files.renameFile(file('a.png'), 'new.png');
+		expect(files.asked).toBe('new.png');
+
+		api.editImage.mockResolvedValueOnce(file('new-2.png'));
+		await files.editImage(file('new.png'), TURN);
+		expect(files.asked).toBe('new-2.png');
+
+		api.rename.mockResolvedValueOnce(file('bb.png'));
+		await files.renameFile(file('b.png'), 'bb.png');
+		expect(files.asked).toBe('new-2.png');
+	});
+
+	it('shows the new name before the list was read again', async () => {
+		const files = await shown();
+		api.rename.mockResolvedValueOnce(file('new.png'));
+		const list = deferred<FolderPage>();
+		api.items.mockReturnValueOnce(list.promise);
+
+		const renaming = files.renameFile(file('a.png'), 'new.png');
+
+		await vi.waitFor(() => expect(ids(files.files)).toEqual(['new.png', 'b.png', 'sub/c.png']));
+		list.resolve(page([file('new.png')]));
+		await renaming;
+	});
+
+	it('forgets the files in a renamed folder, but not one of a folder with a similar name', async () => {
+		const files = await shown();
+		files.chosen = [file('sub/c.png'), file('subway/d.png'), file('sub/deep/e.png'), file('a.png')];
+		api.rename.mockResolvedValueOnce(folder('other'));
+
+		await files.renameFolder(folder('sub'), 'other');
+
+		expect(ids(files.chosen)).toEqual(['subway/d.png', 'a.png']);
+	});
+
+	it('keeps the choice when the rename of a folder is refused', async () => {
+		const files = await shown();
+		files.chosen = [file('sub/c.png')];
+		api.rename.mockRejectedValueOnce(new ApiError('access_denied', ''));
+
+		await expect(files.renameFolder(folder('sub'), 'other')).rejects.toMatchObject({ code: 'access_denied' });
+
+		expect(ids(files.chosen)).toEqual(['sub/c.png']);
+		expect(files.foldersChanged).toBe(0);
+	});
+
 	it('tells the API what the user confirmed', async () => {
 		const files = await shown();
 		const change: ImageChange = { rotate: 90, flipHorizontal: false, flipVertical: false, crop: null, maxWidth: null, maxHeight: null, asCopy: false };
@@ -651,6 +750,131 @@ describe('changes', () => {
 
 		expect(ids(files.chosen)).toEqual(['new.png']);
 		expect(ids(files.files)).toEqual(['new.png', 'a.png']);
+	});
+});
+
+describe('changing the open folder, or one above it', () => {
+	async function opened(at: string): Promise<Library> {
+		const result = library();
+		await result.start('');
+		await result.open(at);
+		result.search = 'cat';
+
+		return result;
+	}
+
+	it.each([
+		['the open folder', 'a/b', 'a/b', 'a/new', 'a/new'],
+		['the folder above', 'a/b', 'a', 'new', 'new/b'],
+		['a folder far above', 'a/b/c', 'a', 'new', 'new/b/c'],
+	])('opens the new path when %s is renamed', async (_name, at, renamed, to, expected) => {
+		const files = await opened(at);
+		api.rename.mockResolvedValueOnce(folder(to));
+
+		await files.renameFolder(folder(renamed), 'new');
+
+		expect(files.folder).toBe(expected);
+		expect(lastItems()).toMatchObject({ folder: expected, search: '' });
+		expect(files.foldersChanged).toBe(1);
+	});
+
+	it('takes the name the server gave, which need not be the one that was typed', async () => {
+		const files = await opened('a/b');
+		api.rename.mockResolvedValueOnce(folder('a/new-name'));
+
+		await files.renameFolder(folder('a/b'), 'New Name');
+
+		expect(files.folder).toBe('a/new-name');
+	});
+
+	it.each([
+		['the open folder', 'a/b', 'a/b', 'x/b', 'x/b'],
+		['the folder above', 'a/b', 'a', 'x/a', 'x/a/b'],
+	])('opens the new path when %s is moved', async (_name, at, moved, to, expected) => {
+		const files = await opened(at);
+		api.move.mockResolvedValueOnce({ moved: [{ from: moved, to }] });
+
+		await files.move([moved], 'x');
+
+		expect(files.folder).toBe(expected);
+		expect(lastItems()).toMatchObject({ folder: expected });
+	});
+
+	it.each([
+		['the open folder', 'a/b', 'a/b', 'a'],
+		['the folder above', 'a/b', 'a', ''],
+		['an open folder of the top', 'a', 'a', ''],
+	])('opens the parent of what was deleted: %s', async (_name, at, deleted, expected) => {
+		const files = await opened(at);
+
+		await files.delete([deleted]);
+
+		expect(files.folder).toBe(expected);
+		expect(lastItems()).toMatchObject({ folder: expected });
+	});
+
+	it('stays where it is, with the search, when the folder has only a similar name', async () => {
+		const files = await opened('ab');
+
+		await files.delete(['a']);
+
+		expect(files.folder).toBe('ab');
+		expect(files.search).toBe('cat');
+	});
+
+	it('stays in the folder when the change is refused', async () => {
+		const files = await opened('a/b');
+		api.delete.mockRejectedValueOnce(new ApiError('access_denied', ''));
+
+		await expect(files.delete(['a'])).rejects.toMatchObject({ code: 'access_denied' });
+
+		expect(files.folder).toBe('a/b');
+	});
+});
+
+describe('permissionsIn', () => {
+	it('knows them for the open folder without a request', async () => {
+		api.items.mockResolvedValueOnce(page([], { can: ['View', 'Rename'] }));
+		const shown = library();
+		await shown.start('a');
+		const calls = api.items.mock.calls.length;
+
+		expect(await shown.permissionsIn('a')).toEqual(['View', 'Rename']);
+
+		expect(api.items.mock.calls.length).toBe(calls);
+	});
+
+	it('asks for those of another folder, and leaves the screen as it is', async () => {
+		api.items.mockResolvedValueOnce(page([file('a/1.png')], { can: ['View', 'Rename'] }));
+		const shown = library();
+		await shown.start('a');
+		api.items.mockResolvedValueOnce(page([file('b/2.png')], { can: ['View'] }));
+
+		expect(await shown.permissionsIn('b')).toEqual(['View']);
+
+		expect(lastItems()).toEqual({ folder: 'b', perPage: 1 });
+		expect([shown.folder, shown.can, ids(shown.files), shown.loading]).toEqual(['a', ['View', 'Rename'], ['a/1.png'], false]);
+	});
+
+	it('does not take those of the folder before for one that is still being opened', async () => {
+		api.items.mockResolvedValueOnce(page([], { can: ['View', 'Delete'] }));
+		const shown = library();
+		await shown.start('a');
+		api.items.mockReturnValueOnce(new Promise(() => undefined));
+		void shown.open('b');
+		api.items.mockResolvedValueOnce(page([], { can: ['View'] }));
+
+		expect(await shown.permissionsIn('b')).toEqual(['View']);
+	});
+
+	it('passes the failure on, and shows none for the open folder', async () => {
+		const shown = library();
+		await shown.start('a');
+		api.items.mockRejectedValueOnce(new ApiError('server', ''));
+
+		await expect(shown.permissionsIn('b')).rejects.toMatchObject({ code: 'server' });
+
+		expect(shown.failure).toBeNull();
 	});
 });
 

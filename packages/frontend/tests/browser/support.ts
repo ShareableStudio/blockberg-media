@@ -7,7 +7,7 @@
  * @license   MIT (see LICENSE)
  */
 
-import { expect, test as base, type JSHandle, type Locator, type Page, type Response } from '@playwright/test';
+import { expect, test as base, type FrameLocator, type JSHandle, type Locator, type Page, type Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -271,4 +271,45 @@ export async function dropFiles(page: Page, files: { name: string; mimeType: str
 	await target.dispatchEvent('dragenter', { dataTransfer: transfer });
 	await target.dispatchEvent('dragover', { dataTransfer: transfer });
 	await target.dispatchEvent('drop', { dataTransfer: transfer });
+}
+
+/** A pop-up that the page has of its own, with the library in it (the option `into`). */
+export interface Popup {
+	/** The element that the library fills. */
+	body: Locator;
+	frame: Locator;
+	screens: FrameLocator;
+	/** Empty until open() has an answer, then that answer as JSON. */
+	answer: Locator;
+}
+
+/** On page.html, once it has the picker. The same id again opens in the same pop-up. */
+export async function openInPopup(page: Page, options: Record<string, unknown> = {}, id = 'popup', tag: 'section' | 'dialog' = 'section'): Promise<Popup> {
+	await page.evaluate(({ options, id, tag }) => {
+		if (document.getElementById(id) === null) {
+			const popup = document.createElement(tag);
+			popup.id = id;
+			popup.style.cssText = 'width: 800px; max-width: 100%; box-sizing: border-box; padding: 0; border: 0';
+			popup.innerHTML = '<h2>A pop-up of the page</h2><div class="body" style="height: 480px"></div>';
+			const answer = document.createElement('output');
+			answer.id = `${id}-answer`;
+			document.body.prepend(popup, answer);
+			if (popup instanceof HTMLDialogElement) {
+				popup.showModal();
+			}
+		}
+		const answer = document.getElementById(`${id}-answer`) as HTMLElement;
+		answer.textContent = '';
+		const { BlockbergMedia } = window as unknown as { BlockbergMedia: { open: (options: object) => Promise<unknown> } };
+		void BlockbergMedia.open({ ...options, into: document.querySelector(`#${id} .body`) }).then((chosen) => {
+			answer.textContent = JSON.stringify(chosen);
+		});
+	}, { options, id, tag });
+
+	return {
+		body: page.locator(`#${id} .body`),
+		frame: page.locator(`#${id} iframe`),
+		screens: page.frameLocator(`#${id} iframe`),
+		answer: page.locator(`#${id}-answer`),
+	};
 }

@@ -7,12 +7,14 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { parentOf } from '../../core/paths';
-import type { MediaFile, MediaFolder } from '../../core/types';
+import type { MediaFile, MediaFolder, Question } from '../../core/types';
 import { useMedia } from '../context';
+import { goOnText, questionsOf } from '../questions';
 import AppDialog from './AppDialog.vue';
 import FolderNode from './FolderNode.vue';
+import QuestionList from './QuestionList.vue';
 
 export type Task =
 	| { type: 'create' }
@@ -33,6 +35,10 @@ const target = ref(start);
 const dialog = ref<InstanceType<typeof AppDialog>>();
 const isBusy = ref(false);
 const problem = ref('');
+const input = computed(() => JSON.stringify([value.value, target.value]));
+const asked = ref<{ input: string; questions: Question[] } | null>(null);
+/** Only for what they were asked about: another name or folder has to be asked about again. */
+const questions = computed(() => (asked.value?.input === input.value ? asked.value.questions : []));
 
 const view = computed(() => {
 	switch (task.type) {
@@ -52,7 +58,7 @@ const view = computed(() => {
 	}
 });
 
-function work(): Promise<unknown> {
+function work(confirmed: boolean): Promise<unknown> {
 	const name = value.value.trim();
 	switch (task.type) {
 		case 'create':
@@ -60,32 +66,39 @@ function work(): Promise<unknown> {
 		case 'address':
 			return library.api.uploadUrl(library.folder, name).then((file) => library.show([file]));
 		case 'rename':
-			return library.renameFile(task.file, name);
+			return library.renameFile(task.file, name, confirmed);
 		case 'renameFolder':
-			return library.renameFolder(task.folder, name);
+			return library.renameFolder(task.folder, name, confirmed);
 		case 'move':
-			return library.move(task.paths, target.value);
+			return library.move(task.paths, target.value, confirmed);
 		case 'delete':
-			return library.delete(task.paths);
+			return library.delete(task.paths, confirmed);
 	}
 }
 
 async function confirm(): Promise<void> {
 	isBusy.value = true;
 	problem.value = '';
+	const sent = input.value;
 	try {
-		await work();
+		await work(questions.value.length > 0);
 		dialog.value?.close();
 	} catch (error) {
-		problem.value = explain(error);
+		asked.value = { input: sent, questions: questionsOf(error) };
+		problem.value = asked.value.questions.length > 0 ? '' : explain(error);
 	} finally {
 		isBusy.value = false;
+	}
+	if (questions.value.length > 0) {
+		// Not on the button that goes on: a second press of Enter would confirm what nobody read.
+		await nextTick();
+		dialog.value?.focusCancel();
 	}
 }
 </script>
 
 <template>
-	<AppDialog ref="dialog" :title="view.title" :action="view.action" :busy="isBusy" :disabled="task.type === 'move' && target === start" @confirm="confirm" @close="emit('close')">
+	<AppDialog ref="dialog" :title="view.title" :action="questions.length > 0 ? goOnText(questions, t) : view.action" :busy="isBusy" :disabled="task.type === 'move' && target === start" @confirm="confirm" @close="emit('close')">
 		<ul v-if="task.type === 'move'" class="tree dialog-tree">
 			<FolderNode path="" :name="t('library')" :selected="target" :without="task.paths" @select="target = $event" />
 		</ul>
@@ -94,6 +107,7 @@ async function confirm(): Promise<void> {
 			{{ task.type === 'address' ? t('address') : t('name') }}
 			<input v-model="value" class="input" :type="task.type === 'address' ? 'url' : 'text'" required autocomplete="off" />
 		</label>
+		<QuestionList v-if="questions.length > 0" :questions="questions" />
 		<p v-if="problem" role="alert" class="problem">{{ problem }}</p>
 	</AppDialog>
 </template>

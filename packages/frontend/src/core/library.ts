@@ -158,25 +158,25 @@ export class Library {
 		await this.load();
 	}
 
-	async renameFile(file: MediaFile, name: string): Promise<void> {
-		const renamed = (await this.api.rename(file.id, name)) as MediaFile;
+	async renameFile(file: MediaFile, name: string, confirmed = false): Promise<void> {
+		const renamed = (await this.api.rename(file.id, name, confirmed)) as MediaFile;
 		this.chosen = [renamed];
 		await this.load();
 	}
 
-	async renameFolder(folder: MediaFolder, name: string): Promise<void> {
-		await this.api.rename(folder.id, name);
+	async renameFolder(folder: MediaFolder, name: string, confirmed = false): Promise<void> {
+		await this.api.rename(folder.id, name, confirmed);
 		this.foldersChanged++;
 		await this.load();
 	}
 
-	async move(paths: string[], target: string): Promise<void> {
-		await this.api.move(paths, target);
+	async move(paths: string[], target: string, confirmed = false): Promise<void> {
+		await this.api.move(paths, target, confirmed);
 		await this.afterLeaving(paths);
 	}
 
-	async delete(paths: string[]): Promise<void> {
-		await this.api.delete(paths);
+	async delete(paths: string[], confirmed = false): Promise<void> {
+		await this.api.delete(paths, confirmed);
 		await this.afterLeaving(paths);
 	}
 
@@ -192,8 +192,8 @@ export class Library {
 		this.replace(await turn);
 	}
 
-	async editImage(file: MediaFile, change: ImageChange): Promise<void> {
-		this.chosen = [await this.api.editImage(file.id, change)];
+	async editImage(file: MediaFile, change: ImageChange, confirmed = false): Promise<void> {
+		this.chosen = [await this.api.editImage(file.id, change, confirmed)];
 		await this.load();
 	}
 

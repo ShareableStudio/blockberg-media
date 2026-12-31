@@ -868,6 +868,35 @@ select.input:hover {
 .problem {
 	padding: 8px 12px;
 	border-radius: var(--radius);
+	overflow-wrap: anywhere;
+}
+
+.questions {
+	margin-top: 12px;
+	padding: 10px 12px;
+	border: 1.5px solid currentcolor;
+	border-radius: var(--radius);
+	overflow-wrap: anywhere;
+}
+
+.questions p {
+	margin: 0;
+	font-weight: 600;
+}
+
+.questions ul {
+	max-height: 30dvh;
+	margin: 6px 0 0;
+	padding-left: 20px;
+	overflow: auto;
+}
+
+.questions * + p {
+	margin-top: 10px;
+}
+
+.questions a {
+	color: inherit;
 }
 
 .drop {
@@ -920,9 +949,17 @@ select.input:hover {
 
 .dialog-buttons {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: 8px;
 	margin-top: 18px;
+}
+
+/* Their words may come from the application, and be longer than a phone is wide */
+.dialog-buttons .button,
+.editor-bar.is-top .button {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 /* Picture editor: dark, so the picture is seen as it is */
@@ -994,6 +1031,12 @@ select.input:hover {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.editor-bar .questions,
+.editor-bar .problem {
+	flex-basis: 100%;
+	margin: 0;
 }
 
 .editor-shapes {

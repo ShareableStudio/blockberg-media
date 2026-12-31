@@ -15,10 +15,14 @@ const emit = defineEmits<{ confirm: []; close: [] }>();
 
 const { t } = useMedia();
 const dialog = ref<HTMLDialogElement>();
+const cancel = ref<HTMLButtonElement>();
 const heading = useId();
 
-/** Closed by the browser itself, which gives the focus back to where it was. */
-defineExpose({ close: () => dialog.value?.close() });
+defineExpose({
+	/** Closed by the browser itself, which gives the focus back to where it was. */
+	close: () => dialog.value?.close(),
+	focusCancel: () => cancel.value?.focus(),
+});
 
 onMounted(() => {
 	dialog.value?.showModal();
@@ -38,7 +42,7 @@ onMounted(() => {
 			<h2 :id="heading">{{ title }}</h2>
 			<slot />
 			<div class="dialog-buttons">
-				<button type="button" class="button" @click="dialog?.close()">{{ t('cancel') }}</button>
+				<button ref="cancel" type="button" class="button" @click="dialog?.close()">{{ t('cancel') }}</button>
 				<button type="submit" class="button is-main" :disabled="busy || disabled">{{ action }}</button>
 			</div>
 		</form>

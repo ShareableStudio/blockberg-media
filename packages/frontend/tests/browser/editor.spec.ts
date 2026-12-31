@@ -527,7 +527,7 @@ test('says why when the picture can not be saved, and keeps the editor open', as
 
 	await screens.button('Save').click();
 
-	await expect(screens.notice).toHaveText("The picture can't be edited.");
+	await expect(screens.dialog.getByRole('alert')).toHaveText("The picture can't be edited.");
 	await expect(screens.dialog).toHaveClass(/editor/);
 	await expect(screens.button('Save')).toBeEnabled();
 });

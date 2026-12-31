@@ -8,7 +8,7 @@
  */
 
 import type { FrameLocator, Page } from '@playwright/test';
-import { expect, savedDetails, test, type Disk } from './support';
+import { expect, openInPopup, savedDetails, test, type Disk } from './support';
 import { quarters, solid } from './png';
 
 interface Picked {
@@ -556,5 +556,153 @@ test.describe('a static copy of the picker', () => {
 		await frame.getByRole('option', { name: 'dog.png', exact: true }).click();
 		await frame.getByRole('button', { name: 'Insert', exact: true }).click();
 		expect((await chosenBy(page)).url).toBe(`/uploads/${lib}/dog.png`);
+	});
+});
+
+test.describe('in a pop-up of the page', () => {
+	test('fills the element, without a shade and without a close button of ours', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { body, frame, screens } = await openInPopup(page);
+
+		await expect(screens.locator('.tile')).toHaveCount(3);
+
+		expect(await frame.boundingBox()).toEqual(await body.boundingBox());
+		await expect(frame).toHaveCSS('border-top-width', '0px');
+		await expect(page.locator('dialog')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0);
+		await expect(screens.getByRole('button', { name: 'Close' })).toHaveCount(0);
+	});
+
+	test('gives the file that was chosen, and takes only the frame away', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { body, frame, screens, answer } = await openInPopup(page);
+
+		await screens.getByRole('option', { name: 'cat.png', exact: true }).click();
+		await screens.getByRole('button', { name: 'Insert', exact: true }).click();
+
+		await expect(answer).toContainText('"id":"cat.png"');
+		await expect(frame).toHaveCount(0);
+		await expect(body).toBeVisible();
+	});
+
+	test('gives a list when several files are wanted', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { frame, screens, answer } = await openInPopup(page, { multiple: true });
+
+		await screens.getByRole('option', { name: 'dog.png', exact: true }).click();
+		await screens.getByRole('option', { name: 'cat.png', exact: true }).click({ modifiers: ['ControlOrMeta'] });
+		await screens.getByRole('button', { name: 'Insert 2' }).click();
+
+		await expect(answer).not.toHaveText('');
+		expect((JSON.parse(await answer.innerText()) as Picked[]).map((file) => file.id)).toEqual(['dog.png', 'cat.png']);
+		await expect(frame).toHaveCount(0);
+	});
+
+	test('inserts with a double click, also a file that the details open over', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { screens, answer } = await openInPopup(page);
+
+		await screens.getByRole('option', { name: 'dog.png', exact: true }).dblclick();
+
+		await expect(answer).toContainText('"id":"dog.png"');
+	});
+
+	test('answers null on Escape in the screens, and leaves the pop-up to the page', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { body, frame, screens, answer } = await openInPopup(page);
+		await expect(screens.locator('.tile')).toHaveCount(3);
+
+		await page.keyboard.press('Escape');
+
+		await expect(answer).toHaveText('null');
+		await expect(frame).toHaveCount(0);
+		await expect(body).toBeVisible();
+	});
+
+	for (const [name, close] of Object.entries({
+		'removes the element': (body: Element) => body.remove(),
+		'removes the whole pop-up': (body: Element) => body.parentElement?.remove(),
+		'empties the element': (body: Element) => body.replaceChildren(),
+	})) {
+		test(`answers null when the page ${name}`, async ({ page, lib, disk }) => {
+			seed(disk);
+			await openPage(page, lib);
+			const { body, screens, answer } = await openInPopup(page);
+			await expect(screens.locator('.tile')).toHaveCount(3);
+
+			await body.evaluate(close);
+
+			await expect(answer).toHaveText('null');
+			await expect(page.locator('iframe')).toHaveCount(0);
+		});
+	}
+
+	test('gives each of two pop-ups its own answer', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const one = await openInPopup(page, {}, 'one');
+		const two = await openInPopup(page, {}, 'two');
+		await expect(one.screens.locator('.tile')).toHaveCount(3);
+
+		await two.screens.getByRole('option', { name: 'dog.png', exact: true }).click();
+		await two.screens.getByRole('button', { name: 'Insert', exact: true }).click();
+
+		await expect(two.answer).toContainText('"id":"dog.png"');
+		await expect(one.answer).toHaveText('');
+		await one.screens.getByRole('option', { name: 'cat.png', exact: true }).click();
+		await one.screens.getByRole('button', { name: 'Insert', exact: true }).click();
+		await expect(one.answer).toContainText('"id":"cat.png"');
+	});
+
+	test('answers null on Escape in a modal dialog of the page, after a dialog of the screens', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const { frame, screens, answer } = await openInPopup(page, {}, 'popup', 'dialog');
+		await screens.getByRole('button', { name: 'New folder' }).click();
+		await expect(screens.locator('dialog[open]')).toBeVisible();
+
+		await page.keyboard.press('Escape');
+
+		await expect(screens.locator('dialog[open]')).toHaveCount(0);
+		await expect(page.locator('#popup[open]')).toHaveCount(1);
+		await expect(answer).toHaveText('');
+		await screens.getByRole('option', { name: 'cat.png', exact: true }).focus();
+		await page.keyboard.press('Escape');
+		await expect(answer).toHaveText('null');
+		await expect(frame).toHaveCount(0);
+	});
+
+	test('can be opened again in the same pop-up', async ({ page, lib, disk }) => {
+		seed(disk);
+		await openPage(page, lib);
+		const first = await openInPopup(page);
+		await expect(first.screens.locator('.tile')).toHaveCount(3);
+		await page.keyboard.press('Escape');
+		await expect(first.answer).toHaveText('null');
+
+		const second = await openInPopup(page);
+		await second.screens.getByRole('option', { name: 'cat.png', exact: true }).dblclick();
+
+		await expect(second.answer).toContainText('"id":"cat.png"');
+	});
+
+	test('fits a pop-up on a screen of 360 pixels, with Insert in reach', async ({ page, lib, disk }) => {
+		seed(disk);
+		await page.setViewportSize({ width: 360, height: 640 });
+		await openPage(page, lib);
+		const { body, frame, screens, answer } = await openInPopup(page);
+
+		await screens.getByRole('option', { name: 'cat.png', exact: true }).click();
+
+		expect(await frame.boundingBox()).toEqual(await body.boundingBox());
+		expect((await frame.boundingBox())?.width).toBeLessThanOrEqual(360);
+		expect(await screens.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth)).toBeLessThanOrEqual(0);
+		await screens.getByRole('button', { name: 'Insert', exact: true }).click({ timeout: 5000 });
+		await expect(answer).toContainText('"id":"cat.png"');
 	});
 });

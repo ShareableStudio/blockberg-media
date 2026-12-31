@@ -8,7 +8,7 @@
  */
 
 import type { FrameLocator, Page } from '@playwright/test';
-import { expect, test, type Disk } from './support';
+import { expect, savedDetails, test, type Disk } from './support';
 import { quarters, solid } from './png';
 
 interface Picked {
@@ -74,7 +74,9 @@ test('gives the description and the caption that were saved before', async ({ pa
 	await frame.getByRole('option', { name: 'cat.png', exact: true }).click();
 	await frame.getByLabel('Description (alt text)').fill('A cat in a box');
 	await frame.getByLabel('Caption').fill('Mia');
+	const saved = savedDetails(page, 'A cat in a box', 'Mia');
 	await frame.getByLabel('Caption').press('Tab');
+	await saved;
 	await expect(frame.locator('.notice')).toHaveText('Saved');
 
 	await frame.getByRole('button', { name: 'Insert', exact: true }).click();

@@ -8,7 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dropFiles, expect, openLibrary, test, upload } from './support';
+import { dropFiles, expect, openLibrary, savedDetails, test, upload } from './support';
 import { quarters, solid } from './png';
 
 const vi = JSON.parse(readFileSync(new URL('../../lang/vi.json', import.meta.url), 'utf8')) as Record<string, string> & { errors: Record<string, string> };
@@ -207,7 +207,9 @@ test.describe('names that hold HTML', () => {
 		await screens.choose('cat.png');
 		await screens.details.getByLabel('Caption').fill('<img src=x onerror=window.__xss=1>');
 		await screens.details.getByLabel('Description (alt text)').fill('</textarea><img src=x onerror=window.__xss=1>');
+		const saved = savedDetails(page, '</textarea><img src=x onerror=window.__xss=1>', '<img src=x onerror=window.__xss=1>');
 		await screens.details.getByLabel('Description (alt text)').press('Tab');
+		await saved;
 		await expect(screens.notice).toHaveText('Saved');
 
 		await page.reload();

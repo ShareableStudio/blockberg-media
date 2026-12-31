@@ -23,6 +23,9 @@ const alt = ref('');
 const caption = ref('');
 const canEdit = computed(() => library.isEditable(props.file) && library.may('EditImage') && (props.file.width ?? 0) > 0);
 
+/** What was sent last, or what the file came with. Not `props.file`: that is old while a save is on its way. */
+let sent: { alt: string; caption: string } | null = null;
+
 watch(
 	() => props.file,
 	(file, before) => {
@@ -30,6 +33,7 @@ watch(
 		if (file.id !== before?.id) {
 			alt.value = file.alt;
 			caption.value = file.caption;
+			sent = { alt: file.alt, caption: file.caption };
 		}
 	},
 	{ immediate: true },
@@ -37,11 +41,20 @@ watch(
 
 async function save(): Promise<void> {
 	const { file } = props;
-	if (alt.value === file.alt && caption.value === file.caption) {
+	const values = { alt: alt.value, caption: caption.value };
+	if (values.alt === sent?.alt && values.caption === sent.caption) {
 		return;
 	}
-	if (await attempt(() => library.saveDetails(file, alt.value, caption.value))) {
+	sent = values;
+	const isSaved = await attempt(() => library.saveDetails(file, values.alt, values.caption));
+	// A newer save says for itself how it ended.
+	if (sent !== values) {
+		return;
+	}
+	if (isSaved) {
 		tell(t('saved'));
+	} else {
+		sent = null;
 	}
 }
 

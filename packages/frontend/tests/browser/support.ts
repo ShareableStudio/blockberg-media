@@ -7,7 +7,7 @@
  * @license   MIT (see LICENSE)
  */
 
-import { expect, test as base, type JSHandle, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type JSHandle, type Locator, type Page, type Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -215,6 +215,35 @@ export class Screens {
 	button(name: string | RegExp): Locator {
 		return this.dialog.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 	}
+}
+
+/** Where every folder card and every tile is, and how large. */
+export async function places(page: Page): Promise<string[]> {
+	return page.locator('.folder, .tile').evaluateAll((items) => items.map((item) => {
+		const { x, y, width, height } = item.getBoundingClientRect();
+		const name = item.getAttribute('aria-label') ?? item.textContent?.trim();
+
+		return `${name}: ${[x, y, width, height].map((value) => value.toFixed(1)).join(' ')}`;
+	}));
+}
+
+/**
+ * The answer to the save that carries both texts. Each field is saved when it is left, so "Saved" can still be about
+ * the first one. Call it before the last field is left.
+ */
+export async function savedDetails(page: Page, alt: string, caption: string): Promise<Response> {
+	const answer = await page.waitForResponse((response) => {
+		if (!response.url().includes('r=details')) {
+			return false;
+		}
+		const values = response.request().postDataJSON() as { alt: string; caption: string };
+
+		return values.alt === alt && values.caption === caption;
+	});
+	expect(answer.status()).toBe(200);
+	await answer.finished();
+
+	return answer;
 }
 
 /** A file made of this content, as a user's disk would hand it to a file field or a drop. */

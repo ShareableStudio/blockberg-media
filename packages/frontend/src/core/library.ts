@@ -39,6 +39,7 @@ export class Library {
 	foldersChanged = 0;
 
 	private latest = 0;
+	private saving: Promise<unknown> = Promise.resolve();
 
 	/**
 	 * @param types kinds or MIME types the user may choose from; empty for all
@@ -184,8 +185,11 @@ export class Library {
 		await this.load();
 	}
 
+	/** One after the other: of two saves on their way at once, the older could arrive last and undo the newer. */
 	async saveDetails(file: MediaFile, alt: string, caption: string): Promise<void> {
-		this.replace(await this.api.saveDetails(file.id, alt, caption));
+		const turn = this.saving.then(() => this.api.saveDetails(file.id, alt, caption));
+		this.saving = turn.catch(() => undefined);
+		this.replace(await turn);
 	}
 
 	async editImage(file: MediaFile, change: ImageChange): Promise<void> {

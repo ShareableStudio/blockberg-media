@@ -572,6 +572,37 @@ describe('changes', () => {
 		expect(api.items.mock.calls.length).toBe(calls);
 	});
 
+	it('sends a second save only after the first was answered', async () => {
+		const files = await shown();
+		const first = deferred<MediaFile>();
+		api.saveDetails.mockReturnValueOnce(first.promise);
+
+		const saves = [files.saveDetails(file('a.png'), 'A cat', ''), files.saveDetails(file('a.png'), 'A cat', 'Mia')];
+		await vi.waitFor(() => expect(api.saveDetails).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(api.saveDetails.mock.calls).toEqual([['a.png', 'A cat', '']]);
+
+		first.resolve(file('a.png', { alt: 'A cat' }));
+		await Promise.all(saves);
+		expect(api.saveDetails.mock.calls).toEqual([['a.png', 'A cat', ''], ['a.png', 'A cat', 'Mia']]);
+		expect(files.files.find(({ id }) => id === 'a.png')).toMatchObject({ alt: 'A cat', caption: 'Mia' });
+	});
+
+	it('sends the second save although the first failed, and tells of the failure', async () => {
+		const files = await shown();
+		const refused = new ApiError('access_denied', '');
+		api.saveDetails.mockRejectedValueOnce(refused);
+
+		const [first, second] = await Promise.allSettled([
+			files.saveDetails(file('a.png'), 'A cat', ''),
+			files.saveDetails(file('a.png'), 'A cat', 'Mia'),
+		]);
+
+		expect(first).toEqual({ status: 'rejected', reason: refused });
+		expect(second?.status).toBe('fulfilled');
+		expect(files.files.find(({ id }) => id === 'a.png')).toMatchObject({ alt: 'A cat', caption: 'Mia' });
+	});
+
 	it('chooses the edited picture and reads the list', async () => {
 		const files = await shown();
 		const change: ImageChange = { rotate: 90, flipHorizontal: false, flipVertical: false, crop: null, maxWidth: null, maxHeight: null, asCopy: true };

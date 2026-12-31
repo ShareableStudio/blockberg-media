@@ -7,7 +7,8 @@
  * @license   MIT (see LICENSE)
  */
 
-import { expect, openLibrary, test } from './support';
+import type { Page } from '@playwright/test';
+import { expect, openLibrary, savedDetails, test } from './support';
 import { quarters, solid } from './png';
 
 test('creates a folder in the open folder and shows it in the grid and the tree', async ({ page, lib, disk }) => {
@@ -319,14 +320,85 @@ test('saves the alt text and the caption, and has them after a reload', async ({
 
 	await screens.details.getByLabel('Description (alt text)').fill('A blue square');
 	await screens.details.getByLabel('Caption').fill('Made "for" <testing> & more');
+	const saved = savedDetails(page, 'A blue square', 'Made "for" <testing> & more');
 	await screens.details.getByLabel('Caption').press('Tab');
 
+	await saved;
 	await expect(screens.notice).toHaveText('Saved');
 	await page.reload();
 	await screens.ready();
 	await screens.choose('cat.png');
 	await expect(screens.details.getByLabel('Description (alt text)')).toHaveValue('A blue square');
 	await expect(screens.details.getByLabel('Caption')).toHaveValue('Made "for" <testing> & more');
+});
+
+/** Keeps the first save on its way until it is released, and counts all that are sent. */
+async function holdFirstSave(page: Page): Promise<{ count: () => number; release: () => void }> {
+	let count = 0;
+	let release = (): void => undefined;
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/media.php?*r=details*', async (route) => {
+		if (++count === 1) {
+			await released;
+		}
+		await route.continue();
+	});
+
+	return { count: () => count, release: () => release() };
+}
+
+test('keeps both texts when the second is changed while the first is still being saved', async ({ page, lib, disk }) => {
+	disk.put('cat.png', solid(8, 8));
+	const screens = await openLibrary(page, lib);
+	await screens.choose('cat.png');
+	const saves = await holdFirstSave(page);
+	const saved = savedDetails(page, 'A cat', 'Mia');
+
+	await screens.details.getByLabel('Description (alt text)').fill('A cat');
+	await screens.details.getByLabel('Description (alt text)').press('Tab');
+	await expect.poll(saves.count).toBe(1);
+	await screens.details.getByLabel('Caption').fill('Mia');
+	await screens.details.getByLabel('Caption').press('Tab');
+	// Time enough for a second request, which must not overtake the first.
+	await page.waitForTimeout(300);
+	expect(saves.count()).toBe(1);
+	saves.release();
+	await saved;
+
+	await expect(screens.notice).toHaveText('Saved');
+	expect(saves.count()).toBe(2);
+	await page.reload();
+	await screens.ready();
+	await screens.choose('cat.png');
+	await expect(screens.details.getByLabel('Description (alt text)')).toHaveValue('A cat');
+	await expect(screens.details.getByLabel('Caption')).toHaveValue('Mia');
+});
+
+test('keeps the original text when it is set back while the change is still being saved', async ({ page, lib, disk }) => {
+	disk.put('cat.png', solid(8, 8));
+	const screens = await openLibrary(page, lib);
+	await screens.choose('cat.png');
+	const text = screens.details.getByLabel('Description (alt text)');
+	const original = savedDetails(page, 'Original', '');
+	await text.fill('Original');
+	await text.press('Tab');
+	await original;
+	await expect(screens.notice).toHaveText('Saved');
+	const saves = await holdFirstSave(page);
+
+	await text.fill('Changed');
+	await text.press('Tab');
+	await expect.poll(saves.count).toBe(1);
+	const setBack = savedDetails(page, 'Original', '');
+	await text.fill('Original');
+	await text.press('Tab');
+	saves.release();
+	await setBack;
+
+	await page.reload();
+	await screens.ready();
+	await screens.choose('cat.png');
+	await expect(text).toHaveValue('Original');
 });
 
 test('saves the alt text of the file it was typed for when another file is clicked at once', async ({ page, lib, disk }) => {
@@ -405,6 +477,8 @@ test('still shows a renamed folder with its files after a reload', async ({ page
 	await screens.folderCard('a').getByRole('button', { name: 'Rename' }).click();
 	await screens.dialog.getByLabel('Name').fill('b');
 	await screens.button('Save').click();
+	// A reload before the answer could cancel the request.
+	await expect(screens.folderCard('b')).toBeVisible();
 	await page.reload();
 	await screens.ready();
 

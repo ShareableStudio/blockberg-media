@@ -18,8 +18,13 @@ use Blockberg\Media\Access\DenyAll;
 use Blockberg\Media\Access\Permission;
 use Blockberg\Media\Config;
 use Blockberg\Media\Exception\ConfigException;
+use Blockberg\Media\Floe\Floe;
 use Blockberg\Media\Storage\LocalStorage;
 use Blockberg\Media\Storage\StoragePath;
+use Blockberg\Media\Tests\Support\DataFloe;
+use Blockberg\Media\Tests\Support\FilesAndDataFloe;
+use Blockberg\Media\Tests\Support\FilesFloe;
+use Blockberg\Media\Tests\Support\MemoryStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -141,5 +146,72 @@ final class ConfigTest extends TestCase
         $this->expectException(ConfigException::class);
 
         new LocalStorage('/');
+    }
+
+    /** @return iterable<string, array{list<Floe>, array<string, mixed>, string}> */
+    public static function placesThatDoNotFitTogether(): iterable
+    {
+        $place = 'The files can be in one place only';
+        $data = 'Only one floe can store the data';
+        yield 'two floes for the files' => [[new FilesFloe(), new FilesFloe()], ['folder' => '/data/media'], $place];
+        yield 'two floes for the files, one of them for both' => [[new FilesAndDataFloe(), new FilesFloe()], ['folder' => '/data/media'], $place];
+        yield 'a floe for the files and a storage' => [[new FilesFloe()], ['folder' => '/data/media', 'storage' => new MemoryStorage()], $place];
+        yield 'two floes for the data' => [[new DataFloe(), new DataFloe()], ['folder' => '/data/media'], $data];
+        yield 'two floes for the data, one of them for both' => [[new FilesAndDataFloe(), new DataFloe()], ['folder' => ''], $data];
+        yield 'two floes for the data that both leave it' => [[new DataFloe(null), new DataFloe(null)], ['folder' => '/data/media'], $data];
+        yield 'no place for the data' => [[new FilesFloe()], ['folder' => ''], 'dataFolder'];
+    }
+
+    /**
+     * @param list<Floe>           $floes
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('placesThatDoNotFitTogether')]
+    public function testRefusesPlacesThatDoNotFitTogether(array $floes, array $options, string $message): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage($message);
+
+        new Config(...$options + ['url' => '/uploads', 'floes' => $floes]);
+    }
+
+    /** @return iterable<string, array{list<Floe>, array<string, mixed>, string}> */
+    public static function placesThatFitTogether(): iterable
+    {
+        yield 'files in a floe, data in a folder' => [[new FilesFloe()], ['folder' => '', 'dataFolder' => '/data/private'], '/data/private'];
+        yield 'files in a floe, data in the default folder' => [[new FilesFloe()], ['folder' => '/data/media'], '/data/media/.blockberg'];
+        yield 'files and data in two floes' => [[new FilesFloe(), new DataFloe()], ['folder' => ''], ''];
+        yield 'files and data in one floe' => [[new FilesAndDataFloe()], ['folder' => ''], ''];
+        yield 'files in a folder, data in a floe' => [[new DataFloe()], ['folder' => '/data/media'], '/data/media/.blockberg'];
+    }
+
+    /**
+     * @param list<Floe>           $floes
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('placesThatFitTogether')]
+    public function testAFloeForTheFilesNeverPutsTheDataFolderAtTheRootOfTheDisk(array $floes, array $options, string $dataFolder): void
+    {
+        $config = new Config(...$options + ['url' => '/uploads', 'floes' => $floes]);
+
+        self::assertSame($dataFolder, $config->dataFolder);
+        self::assertSame($floes, $config->floes);
+    }
+
+    /** As in 1.0.0, so nobody's data moves. */
+    public function testTheOptionStorageKeepsTheDataFolderItAlwaysHad(): void
+    {
+        self::assertSame('/.blockberg', (new Config('', '/uploads', storage: new MemoryStorage()))->dataFolder);
+        self::assertSame('/.blockberg', (new Config('', '/uploads', storage: new MemoryStorage(), floes: [new DataFloe()]))->dataFolder);
+        self::assertSame('/data/private', (new Config('', '/uploads', storage: new MemoryStorage(), dataFolder: '/data/private'))->dataFolder);
+    }
+
+    public function testDoesNotAskAFloeForItsStorage(): void
+    {
+        $floe = new FilesAndDataFloe();
+
+        new Config('', '/uploads', floes: [$floe]);
+
+        self::assertSame(0, $floe->asked);
     }
 }

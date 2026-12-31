@@ -69,7 +69,7 @@ final class EditImage implements Action
         if ($this->asCopy) {
             $services->details->copy($this->file, $target);
         } else {
-            $services->thumbnails->forget($this->file);
+            $services->forget($this->file);
         }
 
         $file = $services->describePath($target);

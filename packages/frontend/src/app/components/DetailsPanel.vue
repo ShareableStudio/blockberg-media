@@ -7,21 +7,24 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { dateText, sizeText } from '../../core/i18n';
 import type { MediaFile } from '../../core/types';
-import { copyText } from '../clipboard';
+import type { Action } from '../actions';
 import { useMedia } from '../context';
+import ActionButton from './ActionButton.vue';
 import AppIcon from './AppIcon.vue';
 import FilePreview from './FilePreview.vue';
 
-const props = defineProps<{ file: MediaFile }>();
-const emit = defineEmits<{ close: []; edit: []; rename: []; move: []; delete: [] }>();
+const props = defineProps<{ file: MediaFile; actions: Action[] }>();
+const emit = defineEmits<{ close: [] }>();
 
 const { library, locale, t, tell, attempt } = useMedia();
 const alt = ref('');
 const caption = ref('');
-const canEdit = computed(() => library.isEditable(props.file) && library.may('EditImage') && (props.file.width ?? 0) > 0);
+const panel = ref<HTMLElement>();
+
+defineExpose({ focus: () => panel.value?.focus() });
 
 /** What was sent last, or what the file came with. Not `props.file`: that is old while a save is on its way. */
 let sent: { alt: string; caption: string } | null = null;
@@ -57,16 +60,10 @@ async function save(): Promise<void> {
 		sent = null;
 	}
 }
-
-async function copyAddress(): Promise<void> {
-	const address = new URL(props.file.url, window.location.href).href;
-	const copied = await copyText(address);
-	tell(copied ? t('copied') : address);
-}
 </script>
 
 <template>
-	<aside class="details" :aria-label="file.name">
+	<aside ref="panel" class="details" tabindex="-1" :aria-label="file.name">
 		<div class="details-head">
 			<h2>{{ file.name }}</h2>
 			<button type="button" class="button is-quiet is-square" :aria-label="t('close')" @click="emit('close')"><AppIcon name="close" /></button>
@@ -74,7 +71,9 @@ async function copyAddress(): Promise<void> {
 		<video v-if="file.type === 'video'" :key="file.url" :src="file.url" controls preload="metadata" />
 		<audio v-else-if="file.type === 'audio'" :key="file.url" :src="file.url" controls preload="metadata" />
 		<FilePreview v-else :file="file" :size="640" />
-		<button v-if="canEdit" type="button" class="button is-main" @click="emit('edit')"><AppIcon name="crop" />{{ t('editImage') }}</button>
+		<template v-for="action in actions" :key="action.text">
+			<ActionButton v-if="action.text === 'editImage'" class="button is-main" :action="action" @click="action.run?.()" />
+		</template>
 		<dl>
 			<dt>{{ t('size') }}</dt>
 			<dd>{{ sizeText(locale, file.size) }}</dd>
@@ -94,14 +93,9 @@ async function copyAddress(): Promise<void> {
 			<input v-model="caption" class="input" :readonly="!library.may('EditDetails')" @change="save" />
 		</label>
 		<div class="details-actions">
-			<button type="button" class="button" @click="copyAddress"><AppIcon name="copy" />{{ t('copyAddress') }}</button>
-			<a class="button" :href="library.api.download(file)" download><AppIcon name="download" />{{ t('download') }}</a>
-			<button v-if="library.may('Rename')" type="button" class="button" @click="emit('rename')"><AppIcon name="rename" />{{ t('rename') }}</button>
-			<button v-if="library.may('Move')" type="button" class="button" @click="emit('move')"><AppIcon name="move" />{{ t('move') }}</button>
-			<button v-if="library.may('Copy')" type="button" class="button" @click="attempt(() => library.duplicate(file))">
-				<AppIcon name="duplicate" />{{ t('duplicate') }}
-			</button>
-			<button v-if="library.may('Delete')" type="button" class="button" @click="emit('delete')"><AppIcon name="delete" />{{ t('delete') }}</button>
+			<template v-for="action in actions" :key="action.text">
+				<ActionButton v-if="action.text !== 'editImage'" class="button" :action="action" @click="action.run?.()" />
+			</template>
 		</div>
 	</aside>
 </template>

@@ -117,6 +117,11 @@ export class Library {
 		return this.can.includes(permission);
 	}
 
+	/** What the user may do with the folders in this one, which need not be the one on the screen. */
+	async permissionsIn(folder: string): Promise<Permission[]> {
+		return folder === this.folder ? this.can : (await this.api.items({ folder, perPage: 1 })).can;
+	}
+
 	isEditable(file: MediaFile): boolean {
 		return this.settings?.editable.includes(file.mime) ?? false;
 	}
@@ -160,19 +165,18 @@ export class Library {
 
 	async renameFile(file: MediaFile, name: string, confirmed = false): Promise<void> {
 		const renamed = (await this.api.rename(file.id, name, confirmed)) as MediaFile;
-		this.chosen = [renamed];
+		this.chooseChanged(renamed);
 		await this.load();
 	}
 
-	async renameFolder(folder: MediaFolder, name: string, confirmed = false): Promise<void> {
-		await this.api.rename(folder.id, name, confirmed);
-		this.foldersChanged++;
-		await this.load();
+	async renameFolder(folder: Pick<MediaFolder, 'id'>, name: string, confirmed = false): Promise<void> {
+		const renamed = await this.api.rename(folder.id, name, confirmed);
+		await this.afterLeaving([folder.id], () => renamed.id);
 	}
 
 	async move(paths: string[], target: string, confirmed = false): Promise<void> {
-		await this.api.move(paths, target, confirmed);
-		await this.afterLeaving(paths);
+		const { moved } = await this.api.move(paths, target, confirmed);
+		await this.afterLeaving(paths, (path) => moved.find(({ from }) => from === path)?.to ?? path);
 	}
 
 	async delete(paths: string[], confirmed = false): Promise<void> {
@@ -193,7 +197,7 @@ export class Library {
 	}
 
 	async editImage(file: MediaFile, change: ImageChange, confirmed = false): Promise<void> {
-		this.chosen = [await this.api.editImage(file.id, change, confirmed)];
+		this.chooseChanged(await this.api.editImage(file.id, change, confirmed));
 		await this.load();
 	}
 
@@ -203,12 +207,26 @@ export class Library {
 		this.chosen = files;
 	}
 
-	private async afterLeaving(paths: string[]): Promise<void> {
+	/** The file that was worked on, unless several others are chosen: that choice is not to be lost. */
+	private chooseChanged(file: MediaFile): void {
+		if (this.chosen.length < 2) {
+			this.chosen = [file];
+		}
+	}
+
+	/** @param placeOf where one of the paths is now; without it they are deleted */
+	private async afterLeaving(paths: string[], placeOf?: (path: string) => string): Promise<void> {
 		this.chosen = this.chosen.filter(({ id }) => !paths.some((path) => isWithin(id, path)));
 		if (paths.some((path) => !this.files.some(({ id }) => id === path))) {
 			this.foldersChanged++;
 		}
-		await this.load();
+		// The tree also changes the folder that is open, or one above it.
+		const left = paths.find((path) => isWithin(this.folder, path));
+		if (left === undefined) {
+			await this.load();
+		} else {
+			await this.open(placeOf === undefined ? parentOf(left) : placeOf(left) + this.folder.slice(left.length));
+		}
 	}
 
 	private replace(file: MediaFile): void {

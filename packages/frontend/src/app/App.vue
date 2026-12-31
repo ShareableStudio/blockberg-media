@@ -7,12 +7,14 @@ This file is part of Blockberg Media.
 @license   MIT (see LICENSE)
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
-import { nameOf, stepsTo } from '../core/paths';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from 'vue';
+import { nameOf, parentOf, stepsTo } from '../core/paths';
 import type { SortKey } from '../core/library';
 import type { TextKey } from '../core/i18n';
-import type { Kind, MediaFile, PickerRequest } from '../core/types';
+import type { Kind, MediaFile, MediaFolder, Permission, PickerRequest } from '../core/types';
+import { createActions, type Action } from './actions';
 import AppIcon from './components/AppIcon.vue';
+import ContextMenu from './components/ContextMenu.vue';
 import DetailsPanel from './components/DetailsPanel.vue';
 import FileGrid from './components/FileGrid.vue';
 import FolderCard from './components/FolderCard.vue';
@@ -31,22 +33,44 @@ const { library, locale, notice, t, explain } = context;
 const KINDS: Record<Kind, TextKey> = { image: 'typeImage', video: 'typeVideo', audio: 'typeAudio', document: 'typeDocument' };
 const SORTS: Record<SortKey, TextKey> = { newest: 'sortNewest', name: 'sortName', largest: 'sortLargest' };
 
+interface Menu {
+	key: number;
+	/** Read again and again: what is possible may be known only after the menu is open. */
+	actions: () => Action[];
+	label: string;
+	x: number;
+	y: number;
+	from: HTMLElement;
+	marked: HTMLElement | null;
+	byKey: boolean;
+}
+
 const view = ref(remembered('view') === 'list' ? 'list' : 'grid');
 const task = ref<Task | null>(null);
 const editing = ref<MediaFile | null>(null);
 /** How many there were, as keys. */
 const opened = ref(0);
 const edited = ref(0);
+const actions = createActions(context, start, edit);
+const menu = shallowRef<Menu | null>(null);
+/** The folder whose "…" menu is open. */
+const expanded = ref('');
 const treeIsOpen = ref(false);
 const detailsAreHidden = ref(false);
+const grid = ref<InstanceType<typeof FileGrid>>();
 const fileField = ref<HTMLInputElement>();
 const dragDepth = ref(0);
 let searchTimer = 0;
+let menus = 0;
 
 const folderName = computed(() => nameOf(library.folder) || t('library'));
 /** Without a title of its own the page still needs a name, for screen readers. */
 const heading = computed(() => (props.look.title === null ? 'Blockberg Media' : props.look.title || t('library')));
 const single = computed(() => (library.chosen.length === 1 ? library.chosen[0] : undefined));
+/** The file that Information was asked for, which need not be a chosen one. */
+const asked = ref('');
+const detailed = computed(() => library.files.find(({ id }) => id === asked.value) ?? single.value);
+const details = ref<InstanceType<typeof DetailsPanel>>();
 const canInsert = computed(() => library.chosen.length > 0 && (props.picker?.multiple === true || library.chosen.length === 1));
 /** A list of types from the page that opened the picker is a promise to it: the user can't widen it. */
 const kinds = computed(() => (library.types.length > 0 ? [] : (Object.keys(library.settings?.types ?? {}) as Kind[])));
@@ -111,10 +135,10 @@ function use(file: MediaFile): void {
 }
 
 function askToDelete(): void {
-	const [first] = library.chosen;
-	if (first && library.may('Delete')) {
-		start({ type: 'delete', paths: library.chosen.map(({ id }) => id), name: first.name, isFolder: false });
-	}
+	actions
+		.ofFiles(library.chosen)
+		.find(({ text }) => text === 'delete')
+		?.run?.();
 }
 
 function pickFiles(event: Event): void {
@@ -149,14 +173,125 @@ function press(event: KeyboardEvent): void {
 		context.leave();
 	}
 }
+
+/** The keys for a menu, which not every system has. Where we have no menu, the browser still opens its own. */
+function askForMenu(event: KeyboardEvent): void {
+	if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) {
+		return;
+	}
+	const isOurs = document.activeElement?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) === false;
+	if (isOurs) {
+		event.preventDefault();
+	}
+}
 // On the window: right after opening, nothing in the page has the focus yet.
-onMounted(() => window.addEventListener('keydown', press));
-onBeforeUnmount(() => window.removeEventListener('keydown', press));
+onMounted(() => {
+	window.addEventListener('keydown', press);
+	window.addEventListener('keydown', askForMenu);
+});
+onBeforeUnmount(() => {
+	window.removeEventListener('keydown', press);
+	window.removeEventListener('keydown', askForMenu);
+});
+
+/** @param marked the item it is for, when it doesn't look chosen */
+function openMenu(event: MouseEvent, label: string, list: () => Action[], marked: HTMLElement | null = null): void {
+	const item = event.currentTarget as HTMLElement;
+	if (list().length === 0) {
+		return;
+	}
+	event.preventDefault();
+	expanded.value = '';
+	const { left, right, top, bottom } = item.getBoundingClientRect();
+	const { clientX: x, clientY: y } = event;
+	// Asked for with a key, it comes without a place on the item.
+	const byKey = x < left || x > right || y < top || y > bottom;
+	menu.value = {
+		key: ++menus,
+		actions: list,
+		label,
+		x: byKey ? left : x,
+		y: byKey ? bottom + 4 : y,
+		from: item.querySelector<HTMLElement>(':scope > .folder-open, :scope > .node-name') ?? item,
+		marked,
+		byKey,
+	};
+}
+
+function openFileMenu(event: MouseEvent, file: MediaFile): void {
+	const isOneOfMany = library.chosen.length > 1;
+	if (isOneOfMany && library.isChosen(file)) {
+		openMenu(event, t('chosen', { count: library.chosen.length }), () => actions.ofFiles(library.chosen));
+
+		return;
+	}
+	// Several files for the page that opened the picker, or ticked one by one with a finger: too much work to lose.
+	const isKept = isOneOfMany && (props.picker?.multiple === true || (event as PointerEvent).pointerType === 'touch');
+	if (!isKept && !library.isChosen(file)) {
+		library.choose(file);
+		detailsAreHidden.value ||= isNarrow();
+	}
+	const information: Action = { text: 'information', icon: 'info', run: () => void inform(file) };
+	openMenu(event, t('actions', { name: file.name }), () => [information, ...actions.ofFile(file)], isKept ? (event.currentTarget as HTMLElement) : null);
+}
+
+function openFolderMenu(event: MouseEvent, folder: Pick<MediaFolder, 'id' | 'name'>, isInTree = false): void {
+	const parent = parentOf(folder.id);
+	const isKnown = !isInTree || folder.id === '' || parent === library.folder;
+	const can = ref<Permission[]>(isKnown ? library.can : []);
+	if (!isKnown) {
+		// Permissions may differ from folder to folder. Without an answer there is only Open.
+		void library.permissionsIn(parent).then((found) => (can.value = found), () => undefined);
+	}
+	const first: Action = { text: 'open', icon: 'folder', run: () => open(folder.id) };
+	openMenu(event, t('actions', { name: folder.name }), () => [first, ...actions.ofFolder(folder, can.value)], event.currentTarget as HTMLElement);
+}
+
+/** On the empty space only: a heading, a button or a text that was selected has the menu of the browser. */
+function openPlaceMenu(event: MouseEvent): void {
+	const target = event.target as Element;
+	const isEmpty = target.matches('.main, .folders, .tiles') || target.closest('.empty') !== null;
+	if (!isEmpty || library.failure !== null || (hadSelection && window.getSelection()?.containsNode(target, true))) {
+		return;
+	}
+	const list: Action[] = [];
+	if (library.may('CreateFolder')) {
+		list.push({ text: 'newFolder', icon: 'plus', run: () => start({ type: 'create' }) });
+	}
+	if (library.may('Upload')) {
+		list.push({ text: 'upload', icon: 'upload', run: () => fileField.value?.click() });
+	}
+	openMenu(event, t('actions', { name: folderName.value }), () => list);
+}
+
+/** Before the button goes down: on a Mac the browser itself selects the word that is right-clicked. */
+let hadSelection = false;
+function noteSelection(): void {
+	hadSelection = window.getSelection()?.isCollapsed === false;
+}
+
+async function inform(file: MediaFile): Promise<void> {
+	asked.value = file.id;
+	detailsAreHidden.value = false;
+	await nextTick();
+	details.value?.focus();
+}
+watch(() => library.chosen.map(({ id }) => id).join('\n'), () => (asked.value = ''));
+
+function closeDetails(file: MediaFile): void {
+	detailsAreHidden.value = true;
+	asked.value = '';
+	grid.value?.focusFile(file);
+}
+
+function isNarrow(): boolean {
+	return window.matchMedia('(max-width: 1000px)').matches;
+}
 
 /** Where the details lie over the files, ticking several boxes must not bring them up each time. */
 function showDetails(event: MouseEvent): void {
 	const isTicking = event.target instanceof Element && event.target.closest('.tile-box') !== null;
-	detailsAreHidden.value = isTicking && window.matchMedia('(max-width: 1000px)').matches;
+	detailsAreHidden.value = isTicking && isNarrow();
 }
 </script>
 
@@ -215,12 +350,12 @@ function showDetails(event: MouseEvent): void {
 
 		<nav class="side" :class="{ 'is-open': treeIsOpen }" :aria-label="t('folders')">
 			<ul v-if="library.settings !== null" class="tree">
-				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" />
+				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" @menu="(event, folder) => openFolderMenu(event, folder, true)" />
 			</ul>
 		</nav>
 		<div v-if="treeIsOpen" class="shade" @click="treeIsOpen = false" />
 
-		<main class="main" :class="{ 'is-list': view === 'list', 'has-many': library.chosen.length > 1 }" :aria-busy="library.loading">
+		<main class="main" :class="{ 'is-list': view === 'list', 'has-many': library.chosen.length > 1 }" :aria-busy="library.loading" @pointerdown="noteSelection" @contextmenu="openPlaceMenu">
 			<div class="bar">
 				<nav class="crumbs">
 					<button v-if="library.folder !== ''" type="button" @click="open('')">{{ t('library') }}</button>
@@ -260,16 +395,17 @@ function showDetails(event: MouseEvent): void {
 							v-for="item in library.folders"
 							:key="item.id"
 							:folder="item"
+							:actions="actions.ofFolder(item)"
+							:expanded="expanded === item.id"
+							@update:expanded="expanded = $event ? item.id : ''"
 							@open="open(item.id)"
-							@rename="start({ type: 'renameFolder', folder: item })"
-							@move="start({ type: 'move', paths: [item.id] })"
-							@delete="start({ type: 'delete', paths: [item.id], name: item.name, isFolder: true })"
+							@menu="openFolderMenu($event, item)"
 						/>
 					</div>
 				</template>
 				<template v-if="library.files.length > 0">
 					<h2>{{ t('files') }}</h2>
-					<FileGrid @use="use" @delete="askToDelete" @click="showDetails" />
+					<FileGrid ref="grid" @use="use" @delete="askToDelete" @menu="openFileMenu" @click="showDetails" />
 					<button v-if="library.page < library.pages" type="button" class="button more" :disabled="library.loading" @click="library.load(library.page + 1)">
 						{{ t('loadMore') }}
 					</button>
@@ -287,14 +423,12 @@ function showDetails(event: MouseEvent): void {
 		</main>
 
 		<DetailsPanel
-			v-if="single && !detailsAreHidden"
-			:key="single.id"
-			:file="single"
-			@close="detailsAreHidden = true"
-			@edit="edit(single)"
-			@rename="start({ type: 'rename', file: single })"
-			@move="start({ type: 'move', paths: [single.id] })"
-			@delete="askToDelete"
+			v-if="detailed && !detailsAreHidden"
+			ref="details"
+			:key="detailed.id"
+			:file="detailed"
+			:actions="actions.ofFile(detailed)"
+			@close="closeDetails(detailed)"
 		/>
 		<p v-else-if="!detailsAreHidden" class="details-place">{{ t('detailsHint') }}</p>
 
@@ -302,17 +436,15 @@ function showDetails(event: MouseEvent): void {
 			<span>{{ library.chosen.length > 0 ? t('chosen', { count: library.chosen.length }) : t('nothingChosen') }}</span>
 			<template v-if="library.chosen.length > 1">
 				<button
-					v-if="library.may('Move')"
+					v-for="action in actions.ofFiles(library.chosen)"
+					:key="action.text"
 					type="button"
 					class="button is-square"
-					:aria-label="t('move')"
-					:title="t('move')"
-					@click="start({ type: 'move', paths: library.chosen.map(({ id }) => id) })"
+					:aria-label="t(action.text)"
+					:title="t(action.text)"
+					@click="action.run?.()"
 				>
-					<AppIcon name="move" />
-				</button>
-				<button v-if="library.may('Delete')" type="button" class="button is-square" :aria-label="t('delete')" :title="t('delete')" @click="askToDelete">
-					<AppIcon name="delete" />
+					<AppIcon :name="action.icon" />
 				</button>
 			</template>
 			<button v-if="library.chosen.length > 0" type="button" class="button" @click="library.clear()"><AppIcon name="close" />{{ t('clear') }}</button>
@@ -327,6 +459,18 @@ function showDetails(event: MouseEvent): void {
 		</div>
 		<div v-if="dragDepth > 0 && library.may('Upload')" class="drop">{{ t('dropHere', { name: folderName }) }}</div>
 
+		<ContextMenu
+			v-if="menu !== null"
+			:key="menu.key"
+			:actions="menu.actions()"
+			:label="menu.label"
+			:x="menu.x"
+			:y="menu.y"
+			:from="menu.from"
+			:marked="menu.marked"
+			:by-key="menu.byKey"
+			@close="menu = null"
+		/>
 		<ItemDialogs v-if="task !== null" :key="opened" :task="task" @close="task = null" />
 		<ImageEditor v-if="editing !== null" :key="edited" :file="editing" @close="editing = null" />
 	</div>

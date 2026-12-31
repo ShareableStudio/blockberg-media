@@ -13,24 +13,27 @@ import type { MediaFolder } from '../../core/types';
 import { useMedia } from '../context';
 import AppIcon from './AppIcon.vue';
 
-const props = defineProps<{ path: string; name: string; selected: string; without?: string[] }>();
-const emit = defineEmits<{ select: [path: string] }>();
+const props = defineProps<{ path: string; name: string; selected: string; without?: string[]; turn?: number }>();
+const emit = defineEmits<{ select: [path: string]; menu: [event: MouseEvent, folder: Pick<MediaFolder, 'id' | 'name'>] }>();
 
 const { library, t, attempt } = useMedia();
 const isRoot = computed(() => props.path === '');
 const isOpen = ref(isRoot.value);
 const children = ref<MediaFolder[] | null>(null);
+/** Goes up when the folders in this one were read: only then do those below read theirs, as some may be gone. */
+const reads = ref(0);
 const shown = computed(() => (children.value ?? []).filter(({ id }) => !props.without?.includes(id)));
 
 async function load(): Promise<void> {
 	await attempt(async () => {
 		children.value = await library.api.folders(props.path);
+		reads.value++;
 	});
 }
 
 watch(isOpen, (open) => open && children.value === null && load(), { immediate: true });
 watch(
-	() => library.foldersChanged,
+	() => props.turn ?? library.foldersChanged,
 	() => children.value !== null && load(),
 );
 watch(
@@ -46,7 +49,7 @@ watch(
 
 <template>
 	<li>
-		<div class="node" :class="{ 'is-current': selected === path }">
+		<div class="node" :class="{ 'is-current': selected === path }" @contextmenu="emit('menu', $event, { id: path, name })">
 			<button
 				v-if="!isRoot && (children === null || shown.length > 0)"
 				type="button"
@@ -71,7 +74,9 @@ watch(
 				:name="folder.name"
 				:selected="selected"
 				:without="without"
+				:turn="reads"
 				@select="emit('select', $event)"
+				@menu="(event, folder) => emit('menu', event, folder)"
 			/>
 		</ul>
 	</li>

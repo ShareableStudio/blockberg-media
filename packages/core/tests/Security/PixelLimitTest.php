@@ -41,6 +41,58 @@ final class PixelLimitTest extends MediaTestCase
         self::assertSame($before, $this->snapshot());
     }
 
+    public static function hugeBmps(): iterable
+    {
+        yield 'rows from below' => [20000, 20000];
+        yield 'rows from above, with a negative height' => [20000, -20000];
+        yield 'one row too many' => [8000, 5001];
+        yield 'one row too many, from above' => [8000, -5001];
+    }
+
+    #[DataProvider('hugeBmps')]
+    public function testRefusesABmpOverTheLimit(int $width, int $height): void
+    {
+        $this->useLibrary(['moreTypes' => ['bmp']]);
+        $before = $this->snapshot();
+
+        $response = $this->send(Requests::upload('', 'big.bmp', Images::claimingSize('bmp', $width, $height)));
+
+        $this->assertError($response, 413, 'too_large');
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public static function bmpsWithoutASensibleSize(): iterable
+    {
+        yield 'the lowest height there is' => [1, -2147483648];
+        yield 'a negative width' => [-20000, 20000];
+        yield 'no width' => [0, 5];
+        yield 'no height' => [5, 0];
+    }
+
+    /** Whether it is called too large or unreadable, it is not stored. */
+    #[DataProvider('bmpsWithoutASensibleSize')]
+    public function testRefusesABmpWhoseSizeMakesNoSense(int $width, int $height): void
+    {
+        $this->useLibrary(['moreTypes' => ['bmp']]);
+        $before = $this->snapshot();
+
+        $response = $this->send(Requests::upload('', 'odd.bmp', Images::claimingSize('bmp', $width, $height)));
+
+        self::assertContains($response->getStatusCode(), [413, 415], (string) $response->getBody());
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public function testAllowsABmpWithANegativeHeightAtTheLimit(): void
+    {
+        $this->useLibrary(['maxPixels' => 100, 'moreTypes' => ['bmp']]);
+
+        $atLimit = $this->send(Requests::upload('', 'ten.bmp', Images::bmp(10, -10)));
+        $over = $this->send(Requests::upload('', 'eleven.bmp', Images::bmp(10, -11)));
+
+        self::assertSame(200, $atLimit->getStatusCode(), (string) $atLimit->getBody());
+        $this->assertError($over, 413, 'too_large');
+    }
+
     public function testRefusesToEditAHugePictureThatWasPutInTheFolderDirectly(): void
     {
         $big = Images::claimingSize('png', 20000, 20000);

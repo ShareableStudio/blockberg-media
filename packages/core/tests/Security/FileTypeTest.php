@@ -13,8 +13,17 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Tests\Security;
 
+use Blockberg\Media\Access\CallbackAccess;
+use Blockberg\Media\Action\Upload\UploadFromUrl;
 use Blockberg\Media\Exception\ConfigException;
+use Blockberg\Media\Exception\FileTypeException;
+use Blockberg\Media\Http\Responder;
+use Blockberg\Media\Library\ActionRunner;
+use Blockberg\Media\Library\Services;
 use Blockberg\Media\Security\FileTypeGuard;
+use Blockberg\Media\Security\UrlGuard;
+use Blockberg\Media\Storage\StoragePath;
+use Blockberg\Media\Tests\Support\FakeFetcher;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
@@ -142,6 +151,79 @@ final class FileTypeTest extends MediaTestCase
         $this->useLibrary();
 
         $this->assertError($this->send(Requests::upload('', 'late.docx', $content)), 415, 'file_type');
+    }
+
+    public static function laterScriptParts(): iterable
+    {
+        foreach (['phtm', 'cshtm', 'cshtml', 'vbhtm', 'vbhtml', 'cfc', 'cfml', 'lua', 'tcl', 'var', 'asis', 'VAR'] as $part) {
+            yield $part => [$part];
+        }
+    }
+
+    #[DataProvider('laterScriptParts')]
+    public function testRefusesANewNameWithAnExtensionThatSomeServersRun(string $part): void
+    {
+        $this->useLibrary();
+        $before = $this->snapshot();
+
+        $middle = $this->send(Requests::upload('', 'notes.' . $part . '.txt', 'hello'));
+        $end = $this->send(Requests::upload('', 'notes.' . $part, 'hello'));
+
+        $this->assertError($middle, 415, 'file_type');
+        $this->assertError($end, 415, 'file_type');
+        self::assertSame($before, $this->snapshot());
+    }
+
+    /** 1.0.0 stored such names, so these files are listed and sent as before. */
+    public function testAFileStoredBeforeKeepsItsNameButANewNameHasToBeClean(): void
+    {
+        $this->put('notes.var.txt', 'hello');
+        $this->useLibrary();
+
+        $items = $this->decode($this->send(Requests::get('items', ['folder' => ''])));
+        $download = $this->send(Requests::get('download', ['path' => 'notes.var.txt']));
+        $refused = $this->send(Requests::post('rename', ['path' => 'notes.var.txt', 'name' => 'other.var.txt']));
+        $renamed = $this->send(Requests::post('rename', ['path' => 'notes.var.txt', 'name' => 'notes.txt']));
+
+        self::assertSame(['notes.var.txt'], array_column($items['files'], 'name'));
+        self::assertSame(200, $download->getStatusCode());
+        $this->assertError($refused, 415, 'file_type');
+        self::assertSame(200, $renamed->getStatusCode(), (string) $renamed->getBody());
+        self::assertSame('hello', file_get_contents($this->root . '/notes.txt'));
+    }
+
+    public function testAFileStoredBeforeCanBeCopiedAndMoved(): void
+    {
+        $this->put('old.var.txt', 'hello');
+        mkdir($this->root . '/copies');
+        mkdir($this->root . '/moved');
+        $this->useLibrary();
+
+        $copy = $this->send(Requests::post('copy', ['paths' => ['old.var.txt'], 'target' => 'copies']));
+        $move = $this->send(Requests::post('move', ['paths' => ['old.var.txt'], 'target' => 'moved']));
+
+        self::assertSame([200, 200], [$copy->getStatusCode(), $move->getStatusCode()]);
+        self::assertFileExists($this->root . '/copies/old.var.txt');
+        self::assertFileExists($this->root . '/moved/old.var.txt');
+        self::assertFileDoesNotExist($this->root . '/old.var.txt');
+    }
+
+    #[DataProvider('laterScriptParts')]
+    public function testRefusesSuchANameFromAnAddress(string $part): void
+    {
+        $fetcher = new FakeFetcher([['status' => 200, 'body' => 'hello']]);
+        $services = $this->services(['allowUrl' => true], $fetcher, new UrlGuard(static fn (): array => ['93.184.216.34']));
+        $runner = new ActionRunner(new CallbackAccess(static fn (): bool => true), static fn (): Services => $services);
+        $before = $this->snapshot();
+
+        try {
+            $runner->run(new UploadFromUrl(StoragePath::root(), 'http://example.com/notes.' . $part . '.txt'));
+            self::fail('The name was accepted.');
+        } catch (FileTypeException $error) {
+            // What the API makes of it.
+            self::assertSame(415, Responder::error($error)->getStatusCode());
+            self::assertSame($before, $this->snapshot());
+        }
     }
 
     public static function dangerousRenames(): iterable

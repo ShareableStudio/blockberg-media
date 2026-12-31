@@ -57,6 +57,12 @@ final class Jpeg
         return self::segment(0xE1, "Exif\0\0" . $tiff);
     }
 
+    /** Only what stands behind the mark "Exif": the same in a PNG or WebP. */
+    public static function tiff(int $orientation): string
+    {
+        return "MM\x00\x2A" . pack('N', 8) . pack('n', 1) . pack('nnN', 0x0112, 3, 1) . pack('nn', $orientation, 0) . pack('N', 0);
+    }
+
     public static function xmp(string $text): string
     {
         return self::segment(0xE1, "http://ns.adobe.com/xap/1.0/\0" . '<x:xmpmeta xmlns:x="adobe:ns:meta/">' . $text . '</x:xmpmeta>');

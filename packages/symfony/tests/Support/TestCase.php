@@ -70,6 +70,7 @@ abstract class TestCase extends WebTestCase
             'protect' => false,
             'prefix' => '',
             'floes' => [],
+            'resize' => null,
         ]]);
     }
 

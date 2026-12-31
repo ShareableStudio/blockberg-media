@@ -57,6 +57,21 @@ final class OptionsTest extends TestCase
         self::assertFileExists($app->media() . '/photo.png');
     }
 
+    public function testMoreTypesReachConfig(): void
+    {
+        $app = $this->app(['permission' => 'media', 'options' => ['moreTypes' => ['rtf', 'dwg' => ['mime' => 'image/vnd.dwg']]]]);
+        $app->signIn();
+        $token = $app->token();
+
+        $letter = $app->upload('letter.rtf', '{\rtf1 Hello}', ['folder' => ''], $token);
+        $drawing = $app->upload('house.dwg', 'AC1015' . str_repeat("\0", 120), ['folder' => ''], $token);
+        $archive = $app->upload('all.rar', "Rar!\x1A\x07\x00", ['folder' => ''], $token);
+
+        self::assertSame([200, 200, 415], [$letter->getStatusCode(), $drawing->getStatusCode(), $archive->getStatusCode()]);
+        self::assertSame('image/vnd.dwg', YiiApp::json($drawing)['mime']);
+        self::assertFileDoesNotExist($app->media() . '/all.rar');
+    }
+
     public function testMaxBytesReachesConfig(): void
     {
         $app = $this->app(['permission' => 'media', 'options' => ['maxBytes' => 100]]);

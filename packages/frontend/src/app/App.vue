@@ -34,6 +34,9 @@ const SORTS: Record<SortKey, TextKey> = { newest: 'sortNewest', name: 'sortName'
 const view = ref(remembered('view') === 'list' ? 'list' : 'grid');
 const task = ref<Task | null>(null);
 const editing = ref<MediaFile | null>(null);
+/** How many there were, as keys. */
+const opened = ref(0);
+const edited = ref(0);
 const treeIsOpen = ref(false);
 const detailsAreHidden = ref(false);
 const fileField = ref<HTMLInputElement>();
@@ -65,6 +68,17 @@ watchEffect(() => {
 	}
 });
 
+/** Every dialog is a new one: the browser says only later that the one before was closed, which must not end this one. */
+function start(next: Task): void {
+	task.value = next;
+	opened.value++;
+}
+
+function edit(file: MediaFile): void {
+	editing.value = file;
+	edited.value++;
+}
+
 function open(folder: string): void {
 	window.clearTimeout(searchTimer);
 	treeIsOpen.value = false;
@@ -90,7 +104,7 @@ function use(file: MediaFile): void {
 	if (props.picker !== null) {
 		context.insert([file]);
 	} else if (library.isEditable(file) && library.may('EditImage')) {
-		editing.value = file;
+		edit(file);
 	} else {
 		detailsAreHidden.value = false;
 	}
@@ -99,7 +113,7 @@ function use(file: MediaFile): void {
 function askToDelete(): void {
 	const [first] = library.chosen;
 	if (first && library.may('Delete')) {
-		task.value = { type: 'delete', paths: library.chosen.map(({ id }) => id), name: first.name, isFolder: false };
+		start({ type: 'delete', paths: library.chosen.map(({ id }) => id), name: first.name, isFolder: false });
 	}
 }
 
@@ -177,7 +191,7 @@ function showDetails(event: MouseEvent): void {
 			<button v-if="picker === null && !look.hasFixedLocale" type="button" class="button only-large" @click="context.setLocale(locale === 'vi' ? 'en' : 'vi')">
 				{{ t('switchLanguage') }}
 			</button>
-			<button v-if="library.may('CreateFolder')" type="button" class="button" :aria-label="t('newFolder')" @click="task = { type: 'create' }">
+			<button v-if="library.may('CreateFolder')" type="button" class="button" :aria-label="t('newFolder')" @click="start({ type: 'create' })">
 				<AppIcon name="plus" /><span class="only-large">{{ t('newFolder') }}</span>
 			</button>
 			<template v-if="library.may('Upload')">
@@ -187,7 +201,7 @@ function showDetails(event: MouseEvent): void {
 					class="button is-square"
 					:aria-label="t('uploadUrl')"
 					:title="t('uploadUrl')"
-					@click="task = { type: 'address' }"
+					@click="start({ type: 'address' })"
 				>
 					<AppIcon name="link" />
 				</button>
@@ -247,9 +261,9 @@ function showDetails(event: MouseEvent): void {
 							:key="item.id"
 							:folder="item"
 							@open="open(item.id)"
-							@rename="task = { type: 'renameFolder', folder: item }"
-							@move="task = { type: 'move', paths: [item.id] }"
-							@delete="task = { type: 'delete', paths: [item.id], name: item.name, isFolder: true }"
+							@rename="start({ type: 'renameFolder', folder: item })"
+							@move="start({ type: 'move', paths: [item.id] })"
+							@delete="start({ type: 'delete', paths: [item.id], name: item.name, isFolder: true })"
 						/>
 					</div>
 				</template>
@@ -277,9 +291,9 @@ function showDetails(event: MouseEvent): void {
 			:key="single.id"
 			:file="single"
 			@close="detailsAreHidden = true"
-			@edit="editing = single"
-			@rename="task = { type: 'rename', file: single }"
-			@move="task = { type: 'move', paths: [single.id] }"
+			@edit="edit(single)"
+			@rename="start({ type: 'rename', file: single })"
+			@move="start({ type: 'move', paths: [single.id] })"
 			@delete="askToDelete"
 		/>
 		<p v-else-if="!detailsAreHidden" class="details-place">{{ t('detailsHint') }}</p>
@@ -293,7 +307,7 @@ function showDetails(event: MouseEvent): void {
 					class="button is-square"
 					:aria-label="t('move')"
 					:title="t('move')"
-					@click="task = { type: 'move', paths: library.chosen.map(({ id }) => id) }"
+					@click="start({ type: 'move', paths: library.chosen.map(({ id }) => id) })"
 				>
 					<AppIcon name="move" />
 				</button>
@@ -313,7 +327,7 @@ function showDetails(event: MouseEvent): void {
 		</div>
 		<div v-if="dragDepth > 0 && library.may('Upload')" class="drop">{{ t('dropHere', { name: folderName }) }}</div>
 
-		<ItemDialogs v-if="task !== null" :key="task.type" :task="task" @close="task = null" />
-		<ImageEditor v-if="editing !== null" :file="editing" @close="editing = null" />
+		<ItemDialogs v-if="task !== null" :key="opened" :task="task" @close="task = null" />
+		<ImageEditor v-if="editing !== null" :key="edited" :file="editing" @close="editing = null" />
 	</div>
 </template>

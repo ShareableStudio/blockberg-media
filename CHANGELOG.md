@@ -32,6 +32,7 @@ Not released yet.
 - The screens can take [the look of your app](docs/theming.md): CSS variables with the prefix `--blockberg-media-`, dark
   themes included, in stylesheets given with `styles`. The frame of the picker reads them too
 - `title`, `logo` and `locale` set the heading, a picture before it, and a fixed language
+- The picker opens inside a pop-up of your own with `into`: see [the picker](docs/picker.md#in-your-own-pop-up)
 - The Content Security Policy of the screens allows fonts from your own site
 
 ## 1.0.0

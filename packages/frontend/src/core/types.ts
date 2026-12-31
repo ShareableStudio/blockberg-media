@@ -98,4 +98,6 @@ export interface PickerRequest {
 	types: string[];
 	folder: string;
 	csrf: CsrfHeader | null;
+	/** The page shows the library in a frame of its own, with its own close button. */
+	hasFrame: boolean;
 }

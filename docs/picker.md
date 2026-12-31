@@ -68,6 +68,7 @@ if (file) {
 | `folder` | the main folder | Folder to open first |
 | `locale` | the language of the browser | `en` or `vi` |
 | `csrf` | none | `{ header, token }`: one more header for every change, when something before the library asks for it |
+| `into` | over the page | An element of your page that the library fills, see [below](#in-your-own-pop-up) |
 
 The result is a [file](http-api.md#a-file), or `null` when the user closed the library.
 
@@ -76,3 +77,22 @@ The result is a [file](http-api.md#a-file), or `null` when the user closed the l
 - `types` helps the user. It is no protection: check on your server what your form receives
 - If your site sends a Content Security Policy, allow `frame-src 'self'` and `script-src 'self'`
 - The address of the library may have values of your own: `BlockbergMedia.open({ url: '/index.php?page=media' })`
+
+## In your own pop-up
+
+When your app has pop-ups of its own, with a title and a close button, open the library inside one:
+
+```js
+const popup = openPopup('Choose a picture'); // your own function
+const file = await BlockbergMedia.open({ types: ['image'], into: popup.body });
+popup.close();
+if (file) {
+    input.value = file.url;
+}
+```
+
+- The library fills the element, so the element needs a height, such as `height: 70vh`, and no padding
+- There is no shade behind it, and the library has no close button: your pop-up has one
+- When your pop-up removes the element from the page, the result is `null`. When it only hides the element, empty it:
+  `popup.body.replaceChildren()`
+- Escape inside the library gives `null` too. The focus is yours to give back

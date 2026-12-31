@@ -28,6 +28,7 @@ final class Intake
     {
         $path = $folder->child($services->names->file(FileName::clean($name)));
         $services->types->checkContent($path, $file);
+        $path = UploadChanges::apply($services, $path, $file);
         $path = FileName::free($path, $services->isTaken(...));
 
         $content = $file->open();

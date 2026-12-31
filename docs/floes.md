@@ -20,6 +20,25 @@ They run in the order of the list.
 |---|---|
 | `SlugNames` | `Ảnh Đẹp.JPG` becomes `anh-dep.jpg`: see [clean names](configuration.md#clean-names) |
 | `S3Files`, in the package `blockberg/media-s3` | Keeps the files on Amazon S3 or Cloudflare R2: see [S3 and R2](s3.md) |
+| `ResizeImages` | Makes large pictures smaller on upload |
+
+### Smaller pictures
+
+```php
+use Blockberg\Media\Floe\ResizeImages;
+
+floes: [new ResizeImages(1600, 1200)],
+```
+
+A new picture that is wider than 1600 or higher than 1200 pixels is made to fit, and keeps its shape. A photo is measured
+as people see it, also when the phone was turned.
+
+- It applies to uploads, also from a web address. Files that are there already stay as they are, and no picture is made
+  larger
+- JPEG, PNG, GIF and WebP. Moving pictures, SVG, AVIF, BMP, and pictures the server has not enough memory for are stored
+  unchanged
+- `maxPixels` and `maxBytes` count for the file that is sent: a picture above them is refused, not made smaller
+- The original is not kept. Imagick keeps the colour profile, GD does not
 
 ## Write one
 
@@ -59,15 +78,64 @@ final class DatedNames implements NamesItems
 thumbnails, alt texts and captions, instead of `dataFolder`; what it returns must not be public. The comments of these
 interfaces say what each method has to do. One floe can be both, and only one floe can do each.
 
+### `ChangesUploads`: the content of new files
+
+It is asked for every upload, after the name and the content were checked and before the file is stored. This one writes
+photos as WebP:
+
+```php
+use Blockberg\Media\Floe\{ChangedUpload, ChangesUploads, Upload};
+use Blockberg\Media\Image\{ImageDriver, ImageEdit};
+
+final class PhotosAsWebp implements ChangesUploads
+{
+    public function changeUpload(Upload $upload, ?ImageDriver $images): ?ChangedUpload
+    {
+        if ($upload->mime !== 'image/jpeg' || $images?->supports('image/webp') !== true) {
+            return null;
+        }
+
+        $target = tempnam(sys_get_temp_dir(), 'webp');
+        try {
+            $images->edit($upload->path, $upload->mime, $target, 'image/webp', new ImageEdit());
+
+            return new ChangedUpload(file_get_contents($target), pathinfo($upload->name, PATHINFO_FILENAME) . '.webp');
+        } finally {
+            unlink($target);
+        }
+    }
+}
+```
+
+- `null` leaves the file as it is. `$images` is `null` on a server without GD and Imagick
+- What you give back is checked like an upload: name, type, content, `maxBytes` and `maxPixels`. When it fails, the upload
+  is refused
+- An exception of the image driver refuses the upload too. Catch it to store the file unchanged
+- With several floes, each gets what the one before it made. The floes for names have run already
+
 To do something after a file was stored, moved, edited or deleted, use the [`events`](configuration.md).
 
 ## In a framework
 
 - Laravel: name the class in `config/blockberg-media.php`, `'options' => ['floes' => [DatedNames::class]]`. The container
-  makes it
-- Yii3: the same, in the params of `blockberg/media-yii3`
+  makes it. When the constructor needs values, say them in `AppServiceProvider::register()`, and put
+  `ResizeImages::class` in the list:
+
+  ```php
+  $this->app->bind(ResizeImages::class, fn (): ResizeImages => new ResizeImages(1600, 1200));
+  ```
+
+- Yii3: the same, in the params of `blockberg/media-yii3`. The values go in `config/common/di/`:
+  `ResizeImages::class => ['__construct()' => [1600, 1200]]`
 - Symfony: a class that implements a floe interface is found by itself when it is a service with autoconfiguration, as
-  the ones in `src/` are. The tag is `blockberg_media.floe`, and a `priority` on it sets the order
+  the ones in `src/` are. The tag is `blockberg_media.floe`, and a `priority` on it sets the order.
+  A floe of the library, or one with values, is written in `config/services.yaml`:
+
+  ```yaml
+  Blockberg\Media\Floe\ResizeImages:
+      arguments: [1600, 1200]
+      autoconfigure: true
+  ```
 
 A floe that others can use is a Composer package of its own that requires `blockberg/media`. Give it the keyword
 `blockberg-floe`, so people [find it on Packagist](https://packagist.org/?tags=blockberg-floe).

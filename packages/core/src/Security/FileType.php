@@ -105,9 +105,9 @@ final class FileType
             new self('document', ['ppt'], 'application/vnd.ms-powerpoint', ['application/vnd.ms-powerpoint', ...$oldOffice], $container, [$part('PowerPoint Document')], false),
             new self('document', ['rtf'], 'application/rtf', ['text/rtf', 'application/rtf'], isDefault: false),
             new self('document', ['zip'], 'application/zip', ['application/zip'], isDefault: false),
-            new self('document', ['rar'], 'application/vnd.rar', ['application/vnd.rar', 'application/x-rar'], isDefault: false),
+            new self('document', ['rar'], 'application/vnd.rar', ['application/x-rar', 'application/vnd.rar'], isDefault: false),
             new self('document', ['7z'], 'application/x-7z-compressed', ['application/x-7z-compressed'], isDefault: false),
-            new self('image', ['bmp'], 'image/bmp', ['image/bmp', 'image/x-ms-bmp'], isDefault: false),
+            new self('image', ['bmp'], 'image/bmp', ['image/x-ms-bmp', 'image/bmp'], isDefault: false),
         ];
     }
 }

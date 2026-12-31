@@ -64,16 +64,22 @@ final class AppPage
     /** What the screens show of the application, as attributes; none when nothing was set. */
     private function look(): string
     {
-        return ($this->title === null ? '' : ' data-title="' . self::escape(trim($this->title)) . '"')
+        return ($this->title === null ? '' : ' data-title="' . self::escape(self::trimmed($this->title)) . '"')
             . ($this->logo === null ? '' : ' data-logo="' . self::escape($this->logo) . '"')
             . ($this->locale === null ? '' : ' data-fixed-locale');
+    }
+
+    /** Also without the spaces trim() doesn't know: a title of only those would leave the page without a name. */
+    private static function trimmed(string $title): string
+    {
+        return preg_replace('/^[\s\p{Z}\x{200B}\x{FEFF}]+|[\s\p{Z}\x{200B}\x{FEFF}]+$/u', '', $title) ?? trim($title);
     }
 
     private function page(int $status, string $locale, string $head, string $body): ResponseInterface
     {
         $language = $locale === '' ? '' : sprintf(' lang="%s" data-locale="%1$s"', $locale);
         // A page always needs a name. Without a title the screens put it in the language of the user.
-        $title = trim($this->title ?? 'Blockberg Media');
+        $title = self::trimmed($this->title ?? 'Blockberg Media');
         $title = $title === '' ? 'Library' : $title;
         $html = '<!DOCTYPE html><html' . $language . '><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'

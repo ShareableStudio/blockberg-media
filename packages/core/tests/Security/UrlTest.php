@@ -24,6 +24,7 @@ use Blockberg\Media\Security\UrlDownload;
 use Blockberg\Media\Security\UrlGuard;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\FakeFetcher;
+use Blockberg\Media\Tests\Support\Files;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
@@ -440,6 +441,25 @@ final class UrlTest extends MediaTestCase
         $file = $this->runUpload($fetcher, 'http://example.com/photo');
 
         self::assertSame('photo.jpg', $file['id']);
+    }
+
+    public static function filesPhpNamesInItsOwnWay(): iterable
+    {
+        yield 'bmp' => ['bmp', static fn (): string => Images::bmp()];
+        yield 'rar' => ['rar', static fn (): string => Files::rar()];
+    }
+
+    /** PHP 8.2 calls them image/x-ms-bmp and application/x-rar, which are not the types they are sent with; PHP 8.5 uses those. */
+    #[DataProvider('filesPhpNamesInItsOwnWay')]
+    public function testGivesAFileThatPhpNamesInItsOwnWayItsExtension(string $extension, \Closure $content): void
+    {
+        $bytes = $content();
+        $fetcher = new FakeFetcher([['status' => 200, 'body' => $bytes]]);
+
+        $file = $this->runUpload($fetcher, 'http://example.com/download', ['moreTypes' => ['bmp', 'rar']]);
+
+        self::assertSame('download.' . $extension, $file['id']);
+        self::assertStringEqualsFile($this->root . '/download.' . $extension, $bytes);
     }
 
     public function testNamesAScriptAddressByWhatTheContentReallyIs(): void

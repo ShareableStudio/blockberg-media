@@ -142,6 +142,24 @@ test('asks before it deletes with the Delete key, and everything is reachable fr
 	expect(disk.list()).toEqual(['b.png', 'c.png', 'd.png', 'e.png']);
 });
 
+/** The browser tells that a dialog was closed a moment after it closed. A key pressed in between must not get lost. */
+test('asks again when the Delete key comes right after the dialog was closed', async ({ page, lib, disk }) => {
+	seed(disk);
+	const screens = await openLibrary(page, lib);
+	await focusFirstTile(page, screens);
+	await page.keyboard.press('Space');
+	await page.keyboard.press('Delete');
+	await expect(screens.button('Cancel')).toBeFocused();
+
+	await screens.button('Cancel').evaluate((cancel: HTMLElement) => {
+		cancel.click();
+		document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+	});
+
+	await expect(screens.dialog.getByRole('heading')).toHaveText('Delete a.png?');
+	expect(disk.list()).toHaveLength(5);
+});
+
 test('does nothing on the Delete key when nothing is chosen', async ({ page, lib, disk }) => {
 	seed(disk);
 	const screens = await openLibrary(page, lib);

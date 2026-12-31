@@ -15,6 +15,7 @@ namespace Blockberg\Media\Laravel\Tests;
 
 use Blockberg\Media\Laravel\Tests\Support\Pictures;
 use Blockberg\Media\Laravel\Tests\Support\TestCase;
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Support\Facades\Artisan;
 
 final class CachingTest extends TestCase
@@ -23,6 +24,9 @@ final class CachingTest extends TestCase
     // one cache is made in a test.
     private string $skeletonSettings = '';
 
+    /** The config file of the application, as `vendor:publish` puts it there. */
+    private string $published = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,6 +34,7 @@ final class CachingTest extends TestCase
         // the package when its settings file says so, as the application of a user finds it through discovery.
         $this->skeletonSettings = $this->app->basePath('bootstrap/cache/testbench.yaml');
         file_put_contents($this->skeletonSettings, "providers:\n  - Blockberg\\Media\\Laravel\\MediaServiceProvider\n");
+        $this->published = $this->app->basePath('config/blockberg-media.php');
     }
 
     protected function tearDown(): void
@@ -37,6 +42,7 @@ final class CachingTest extends TestCase
         Artisan::call('config:clear');
         Artisan::call('route:clear');
         @unlink($this->skeletonSettings);
+        @unlink($this->published);
         parent::tearDown();
     }
 
@@ -50,6 +56,28 @@ final class CachingTest extends TestCase
         self::assertSame('blockberg-media', $cached['blockberg-media']['gate']);
         self::assertSame('/storage/media', $cached['blockberg-media']['url']);
         self::assertSame([], $cached['blockberg-media']['options']);
+    }
+
+    public function testTheLookReachesThePageFromTheCachedConfig(): void
+    {
+        $options = ['styles' => ['/css/theme.css'], 'title' => 'Our pictures', 'logo' => '/logo.svg', 'locale' => 'vi'];
+        $settings = ['options' => $options] + require dirname(__DIR__) . '/config/blockberg-media.php';
+        file_put_contents($this->published, '<?php return ' . var_export($settings, true) . ';');
+
+        self::assertSame(0, Artisan::call('config:cache'), Artisan::output());
+
+        $cached = require $this->app->getCachedConfigPath();
+        self::assertSame($options, $cached['blockberg-media']['options']);
+        // A real application starts with these values; Testbench does not read the cache.
+        $this->app['config']->set('blockberg-media', ['folder' => $this->media] + $cached['blockberg-media']);
+        // Not with the facade: it belongs to the second application now.
+        $this->app->make(Gate::class)->define('blockberg-media', static fn (): bool => true);
+        $response = $this->signIn()->read('app');
+        $response->assertOk();
+        $html = (string) $response->getContent();
+        self::assertStringContainsString('<html lang="vi" data-locale="vi">', $html);
+        self::assertStringContainsString('<link rel="stylesheet" href="/css/theme.css">', $html);
+        self::assertStringContainsString('<div id="app" data-title="Our pictures" data-logo="/logo.svg" data-fixed-locale></div>', $html);
     }
 
     public function testRouteCacheStoresTheRouteAndTheLibraryAnswersFromIt(): void

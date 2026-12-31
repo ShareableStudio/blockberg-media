@@ -87,6 +87,31 @@ final class OptionsTest extends TestCase
         self::assertFileDoesNotExist($this->media() . '/photo.png');
     }
 
+    public function testTheLookReachesThePage(): void
+    {
+        $client = $this->client(['options' => ['styles' => ['/css/a.css?v=2', '/css/b.css'], 'title' => 'Our pictures', 'logo' => '/images/logo.svg', 'locale' => 'vi']]);
+        $this->login($client);
+
+        $this->read($client, 'app', ['locale' => 'en']);
+
+        self::assertResponseIsSuccessful();
+        $html = $this->body($client);
+        self::assertStringContainsString('<html lang="vi" data-locale="vi">', $html);
+        self::assertStringContainsString('<title>Our pictures</title>', $html);
+        self::assertStringContainsString('"><link rel="stylesheet" href="/css/a.css?v=2"><link rel="stylesheet" href="/css/b.css"><script', $html);
+        self::assertStringContainsString('<div id="app" data-title="Our pictures" data-logo="/images/logo.svg" data-fixed-locale></div>', $html);
+    }
+
+    public function testAnEmptyTitleStaysAnEmptyTitle(): void
+    {
+        $client = $this->client(['options' => ['title' => '']]);
+        $this->login($client);
+
+        $this->read($client, 'app');
+
+        self::assertStringContainsString('<div id="app" data-title=""></div>', $this->body($client));
+    }
+
     public function testAnUnknownOptionFailsAndNamesTheOption(): void
     {
         $client = $this->client(['options' => ['slugNamse' => true]]);

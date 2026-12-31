@@ -88,6 +88,27 @@ final class OptionsTest extends TestCase
         self::assertFileDoesNotExist($this->media . '/photo.png');
     }
 
+    public function testTheLookReachesThePage(): void
+    {
+        $this->app['config']->set('blockberg-media.options', ['styles' => ['/css/a.css?v=2', '/css/b.css'], 'title' => 'Our pictures', 'logo' => '/images/logo.svg', 'locale' => 'vi']);
+
+        $response = $this->read('app', ['locale' => 'en']);
+
+        $response->assertOk();
+        $html = (string) $response->getContent();
+        self::assertStringContainsString('<html lang="vi" data-locale="vi">', $html);
+        self::assertStringContainsString('<title>Our pictures</title>', $html);
+        self::assertStringContainsString('"><link rel="stylesheet" href="/css/a.css?v=2"><link rel="stylesheet" href="/css/b.css"><script', $html);
+        self::assertStringContainsString('<div id="app" data-title="Our pictures" data-logo="/images/logo.svg" data-fixed-locale></div>', $html);
+    }
+
+    public function testAnEmptyTitleStaysAnEmptyTitle(): void
+    {
+        $this->app['config']->set('blockberg-media.options', ['title' => '']);
+
+        self::assertStringContainsString('<div id="app" data-title=""></div>', (string) $this->read('app')->getContent());
+    }
+
     public function testAnUnknownOptionFailsAndNamesTheOption(): void
     {
         $this->app['config']->set('blockberg-media.options', ['slugNamse' => true]);

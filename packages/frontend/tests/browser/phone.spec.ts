@@ -8,6 +8,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test';
+import { arrowOf, colourOf, documentedDark, own, pressesOn, weakTexts } from './look';
 import { dropFiles, expect, openLibrary, places, test, upload } from './support';
 import { quarters, readPng, solid } from './png';
 
@@ -303,4 +304,46 @@ test('leaves every file and folder in its place under the details, which are mor
 	// It grows until its picture is there.
 	await expect.poll(async () => (await screens.details.boundingBox())?.height).toBeGreaterThan(view.height * 0.4);
 	expect(await places(page)).toEqual(before);
+});
+
+test('gives a tap on the arrow of a field to the field', async ({ page, lib, disk }) => {
+	disk.put('a.png', solid(8, 8)).put('b.png', solid(8, 8)).touch('a.png', 1_700_000_100).touch('b.png', 1_700_000_200);
+	const screens = await openLibrary(page, lib);
+	for (const name of ['Type', 'Sort']) {
+		const field = page.getByLabel(name, { exact: true });
+		const pressed = await pressesOn(field);
+		const { x, y } = await arrowOf(field);
+		await page.touchscreen.tap(x, y);
+		await expect.poll(pressed, name).toBe('touch');
+		await page.keyboard.press('Escape');
+	}
+
+	await page.getByLabel('Sort').selectOption('name');
+	await expect.poll(() => screens.names()).toEqual(['a.png', 'b.png']);
+});
+
+test('gives the sheet with the details an edge in a dark theme, and none without a theme', async ({ page, lib, disk }) => {
+	disk.put('cat.png', quarters(60, 40));
+	/** The colour of the first shadow, which is the edge. */
+	const edge = (sheet: Locator): Promise<string> => sheet.evaluate((element) => getComputedStyle(element).boxShadow.replace(/ 0px 0px 0px 1px,.*$/, ''));
+
+	const plain = await openLibrary(page, lib);
+	await plain.tile('cat.png').click();
+	expect(await edge(plain.details)).toBe('rgba(0, 0, 0, 0)');
+	await expect(plain.details).toHaveCSS('box-shadow', /, rgba\(0, 0, 0, 0\.3\) 0px -20px 60px 0px$/);
+
+	const dark = await openLibrary(page, lib, { styles: own(disk, lib, 'theme.css', documentedDark()) });
+	await dark.tile('cat.png').click();
+	await expect(dark.details).toHaveCSS('background-color', 'rgb(23, 25, 29)');
+	expect(await edge(dark.details), 'The line of the dark example').toBe('rgb(53, 55, 59)');
+	expect(await colourOf(page.locator('.foot'), 'border-top-color')).toEqual([53, 55, 59, 1]);
+	await expect.poll(() => weakTexts(dark.details)).toEqual([]);
+});
+
+test('takes the colour behind the drawer from the theme', async ({ page, lib, disk }) => {
+	await openLibrary(page, lib, { styles: own(disk, lib, 'theme.css', ':root { --blockberg-media-backdrop: rgb(200 0 0); }') });
+
+	await page.getByRole('button', { name: 'Show folders' }).click();
+
+	await expect(page.locator('.shade')).toHaveCSS('background-color', 'rgb(200, 0, 0)');
 });

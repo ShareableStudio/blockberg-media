@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Laravel\Tests;
 
+use Blockberg\Media\Floe\ResizeImages;
 use Blockberg\Media\Floe\SlugNames;
 use Blockberg\Media\Laravel\Tests\Support\Pictures;
 use Blockberg\Media\Laravel\Tests\Support\Prefix;
@@ -101,24 +102,74 @@ final class FloesTest extends TestCase
         $this->read('config')->assertStatus(500);
     }
 
+    public function testResizeImagesGetsItsSizeFromABindingOfTheApplication(): void
+    {
+        $this->app->bind(ResizeImages::class, static fn (): ResizeImages => new ResizeImages(40, 30));
+        $this->app['config']->set('blockberg-media.options', ['floes' => [ResizeImages::class]]);
+
+        $upload = $this->sendUpload('cat.png', Pictures::png(800, 400), ['folder' => ''], $this->token());
+
+        $upload->assertOk();
+        self::assertSame([40, 20], [$upload->json('width'), $upload->json('height')]);
+        self::assertSame([40, 20], array_slice((array) getimagesize($this->media . '/cat.png'), 0, 2));
+    }
+
+    public function testMoreTypesAndResizeImagesWorkFromTheCachedConfiguration(): void
+    {
+        $this->app->bind(ResizeImages::class, static fn (): ResizeImages => new ResizeImages(40, 30));
+        $this->useCachedSettings([
+            'moreTypes' => ['rtf', 'plan' => ['mime' => 'application/octet-stream', 'starts' => ["PLN\0"]]],
+            'floes' => [ResizeImages::class],
+        ]);
+        $token = $this->token();
+
+        $picture = $this->sendUpload('cat.png', Pictures::png(800, 400), ['folder' => ''], $token);
+        $letter = $this->sendUpload('letter.rtf', '{\rtf1 Hello}', ['folder' => ''], $token);
+        $plan = $this->sendUpload('house.plan', "PLN\0\x8f\x13\xa7\xc2\x04\x5e\x99\x01", ['folder' => ''], $token);
+        $refused = $this->sendUpload('other.plan', "PLN1\x8f\x13\xa7\xc2\x04\x5e\x99\x01", ['folder' => ''], $token);
+
+        $picture->assertOk();
+        self::assertSame([40, 20], [$picture->json('width'), $picture->json('height')]);
+        $letter->assertOk();
+        self::assertSame('application/rtf', $letter->json('mime'));
+        $plan->assertOk();
+        self::assertSame('house.plan', $plan->json('name'));
+        $refused->assertStatus(415);
+        self::assertFileDoesNotExist($this->media . '/other.plan');
+    }
+
     public function testFloesStayInTheCachedConfigurationAsClassNamesAndStillWork(): void
     {
-        // A configuration file of the application, as a user writes it. The class name is what lets it be cached.
+        $cached = $this->useCachedSettings(['floes' => [PrefixNames::class]]);
+
+        self::assertSame([PrefixNames::class], $cached['options']['floes']);
+        $upload = $this->sendUpload('cat.png', Pictures::png(), ['folder' => ''], $this->token());
+
+        $upload->assertOk();
+        self::assertSame('team-cat.png', $upload->json('name'));
+    }
+
+    /**
+     * Writes a configuration file of the application, as a user does, caches it, and starts from the cache.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed> the settings of the package in the cache
+     */
+    private function useCachedSettings(array $options): array
+    {
         $this->appSettings = $this->app->configPath('blockberg-media.php');
-        file_put_contents($this->appSettings, "<?php\nreturn ['options' => ['floes' => [\\" . PrefixNames::class . "::class]]];\n");
+        file_put_contents($this->appSettings, '<?php return ' . var_export(['options' => $options], true) . ';');
         $this->skeletonSettings = $this->app->basePath('bootstrap/cache/testbench.yaml');
         file_put_contents($this->skeletonSettings, "providers:\n  - Blockberg\\Media\\Laravel\\MediaServiceProvider\n");
 
         self::assertSame(0, Artisan::call('config:cache'), Artisan::output());
 
-        $cached = require $this->app->getCachedConfigPath();
-        self::assertSame([PrefixNames::class], $cached['blockberg-media']['options']['floes']);
+        $cached = (require $this->app->getCachedConfigPath())['blockberg-media'];
         // What an application that starts from the cache has in its configuration.
-        $this->app['config']->set('blockberg-media', $cached['blockberg-media']);
+        $this->app['config']->set('blockberg-media', $cached);
         $this->app['config']->set('blockberg-media.folder', $this->media);
-        $upload = $this->sendUpload('cat.png', Pictures::png(), ['folder' => ''], $this->token());
 
-        $upload->assertOk();
-        self::assertSame('team-cat.png', $upload->json('name'));
+        return $cached;
     }
 }

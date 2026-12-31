@@ -58,6 +58,23 @@ final class OptionsTest extends TestCase
         self::assertFileExists($this->media() . '/photo.png');
     }
 
+    /** As docs/configuration.md writes it for YAML, where the names need numbers. */
+    public function testMoreTypesReachConfig(): void
+    {
+        $client = $this->client(['options' => ['moreTypes' => [0 => 'rtf', 1 => 'zip', 'dwg' => ['mime' => 'image/vnd.dwg']]]]);
+        $this->login($client);
+        $token = $this->token($client);
+
+        $this->sendUpload($client, 'letter.rtf', '{\rtf1 Hello}', ['folder' => ''], $token);
+        self::assertResponseIsSuccessful();
+        $this->sendUpload($client, 'house.dwg', 'AC1015' . str_repeat("\0", 120), ['folder' => ''], $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame('image/vnd.dwg', $this->json($client)['mime']);
+        $this->sendUpload($client, 'all.rar', "Rar!\x1A\x07\x00", ['folder' => ''], $token);
+        self::assertResponseStatusCodeSame(415);
+        self::assertFileDoesNotExist($this->media() . '/all.rar');
+    }
+
     public function testMaxBytesReachesConfig(): void
     {
         $client = $this->client(['options' => ['maxBytes' => 100]]);

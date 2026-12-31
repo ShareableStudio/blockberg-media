@@ -61,6 +61,22 @@ final class OptionsTest extends TestCase
         self::assertNotSame($before, $this->tree());
     }
 
+    public function testMoreTypesReachConfig(): void
+    {
+        $this->app['config']->set('blockberg-media.options', ['moreTypes' => ['rtf', 'dwg' => ['mime' => 'image/vnd.dwg']]]);
+        $token = $this->token();
+
+        $letter = $this->sendUpload('letter.rtf', '{\rtf1 Hello}', ['folder' => ''], $token);
+        $drawing = $this->sendUpload('house.dwg', 'AC1015' . str_repeat("\0", 120), ['folder' => ''], $token);
+        $archive = $this->sendUpload('all.rar', "Rar!\x1A\x07\x00", ['folder' => ''], $token);
+
+        $letter->assertOk();
+        $drawing->assertOk();
+        self::assertSame('image/vnd.dwg', $drawing->json('mime'));
+        $archive->assertStatus(415);
+        self::assertFileDoesNotExist($this->media . '/all.rar');
+    }
+
     public function testMaxBytesReachesConfig(): void
     {
         $this->app['config']->set('blockberg-media.options', ['maxBytes' => 100]);

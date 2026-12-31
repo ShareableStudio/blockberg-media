@@ -127,7 +127,7 @@ describe('writing', () => {
 		expect(new URL(String(address)).searchParams.get('r')).toBe('move');
 		expect(init?.method).toBe('POST');
 		expect(init?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-CSRF-Token': 'tok', Accept: 'application/json' });
-		expect(JSON.parse(String(init?.body))).toEqual({ paths: ['a.png', 'b.png'], target: 'sub' });
+		expect(JSON.parse(String(init?.body))).toEqual({ paths: ['a.png', 'b.png'], target: 'sub', confirmed: false });
 	});
 
 	it('sends the extra header of the application with the token', async () => {
@@ -142,7 +142,7 @@ describe('writing', () => {
 
 	it.each([
 		['createFolder', (api: Api) => api.createFolder('a', 'new'), 'folder/create', { folder: 'a', name: 'new' }],
-		['rename', (api: Api) => api.rename('a.png', 'b.png'), 'rename', { path: 'a.png', name: 'b.png' }],
+		['rename', (api: Api) => api.rename('a.png', 'b.png'), 'rename', { path: 'a.png', name: 'b.png', confirmed: false }],
 		['copy', (api: Api) => api.copy(['a.png'], 'sub'), 'copy', { paths: ['a.png'], target: 'sub' }],
 		['saveDetails', (api: Api) => api.saveDetails('a.png', 'alt', 'cap'), 'details', { path: 'a.png', alt: 'alt', caption: 'cap' }],
 		['uploadUrl', (api: Api) => api.uploadUrl('a', 'https://example.com/x.png'), 'upload-url', { folder: 'a', url: 'https://example.com/x.png' }],
@@ -168,6 +168,7 @@ describe('writing', () => {
 			flipVertical: false,
 			maxHeight: 800,
 			asCopy: false,
+			confirmed: false,
 		});
 	});
 
@@ -178,6 +179,76 @@ describe('writing', () => {
 		await new Api(LIBRARY).editImage('a.png', change);
 
 		expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({ crop: { x: 1, y: 2, width: 3, height: 4 }, asCopy: true });
+	});
+});
+
+describe('confirmed', () => {
+	const change: ImageChange = { rotate: 90, flipHorizontal: false, flipVertical: false, crop: null, maxWidth: null, maxHeight: null, asCopy: false };
+
+	it.each([
+		['rename', (api: Api, confirmed?: boolean) => api.rename('a.png', 'b.png', confirmed)],
+		['move', (api: Api, confirmed?: boolean) => api.move(['a.png'], 'sub', confirmed)],
+		['delete', (api: Api, confirmed?: boolean) => api.delete(['a.png'], confirmed)],
+		['image/edit', (api: Api, confirmed?: boolean) => api.editImage('a.png', change, confirmed)],
+	] as [string, (api: Api, confirmed?: boolean) => Promise<unknown>][])('is in the body of %s, never in the address, and true only after the user agreed', async (route, call) => {
+		fetcher.mockImplementation(() => Promise.resolve(json({})));
+		const api = new Api(LIBRARY);
+
+		await call(api);
+		await call(api, false);
+		await call(api, true);
+
+		const sent = fetcher.mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { confirmed?: unknown }).confirmed);
+		expect(sent).toEqual([false, false, true]);
+		expect(sentAddress(2).searchParams.get('r')).toBe(route);
+		expect(sentAddress(2).searchParams.has('confirmed')).toBe(false);
+	});
+
+	it('is sent again when the token had to be renewed', async () => {
+		fetcher.mockResolvedValueOnce(csrfError()).mockResolvedValueOnce(json(settings('new'))).mockResolvedValueOnce(json({ deleted: ['a.png'] }));
+
+		await new Api(LIBRARY).delete(['a.png'], true);
+
+		expect(JSON.parse(String(fetcher.mock.calls[2]?.[1]?.body))).toEqual({ paths: ['a.png'], confirmed: true });
+	});
+});
+
+describe('questions', () => {
+	const questions = [
+		{ text: 'These pages use it:', lines: [{ text: 'Home', url: '/pages/1' }], button: 'Delete it anyway' },
+		{ text: 'Hidden files: 2.', lines: [], button: null, code: 'hidden_files', count: 2 },
+	];
+
+	async function errorOf(body: unknown): Promise<ApiError> {
+		fetcher.mockResolvedValue(json(body, 409));
+		try {
+			await new Api(LIBRARY).delete(['a.png']);
+		} catch (error) {
+			return error as ApiError;
+		}
+		throw new Error('It was not refused.');
+	}
+
+	it('are in the error, in their order, when something has to be confirmed', async () => {
+		const error = await errorOf({ error: 'This has to be confirmed first.', code: 'needs_confirmation', questions });
+
+		expect(error).toBeInstanceOf(ApiError);
+		expect(error.code).toBe('needs_confirmation');
+		expect(error.questions).toEqual(questions);
+	});
+
+	it('are none for a refusal, which nobody can confirm', async () => {
+		const error = await errorOf({ error: 'The home page needs it.', code: 'refused', questions });
+
+		expect([error.code, error.message, error.questions]).toEqual(['refused', 'The home page needs it.', []]);
+	});
+
+	it.each([[undefined], [null], ['text'], [{ text: 'x' }]])('are none when the answer has %j for them', async (value) => {
+		expect((await errorOf({ error: 'x', code: 'needs_confirmation', questions: value })).questions).toEqual([]);
+	});
+
+	it('are none in an error made without them', () => {
+		expect(new ApiError('conflict', 'x').questions).toEqual([]);
 	});
 });
 
@@ -198,7 +269,7 @@ describe('a token that is too old', () => {
 		expect(sentAddress(2).searchParams.get('r')).toBe('config');
 		expect(sentHeaders(1)['X-CSRF-Token']).toBe('old');
 		expect(sentHeaders(3)['X-CSRF-Token']).toBe('new');
-		expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toEqual({ paths: ['a.png'] });
+		expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toEqual({ paths: ['a.png'], confirmed: false });
 	});
 
 	it('is not renewed again when the new one is refused too', async () => {

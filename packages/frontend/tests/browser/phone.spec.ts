@@ -7,9 +7,9 @@
  * @license   MIT (see LICENSE)
  */
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { dropFiles, expect, openLibrary, places, test, upload } from './support';
-import { quarters, solid } from './png';
+import { quarters, readPng, solid } from './png';
 
 /** Whether anything can be scrolled sideways: the page, or the part with the files. */
 async function sidewaysOverflow(page: Page): Promise<{ page: number; main: number }> {
@@ -152,6 +152,81 @@ test('shows the failure of an upload on the screen', async ({ page, lib }) => {
 	const box = (await failed.boundingBox()) as { x: number; width: number };
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual((page.viewportSize() as { width: number }).width);
+});
+
+/** Scrolls to it as a finger would, and says whether it can then be touched: on the screen, with nothing over it. */
+async function expectTouchable(page: Page, item: Locator, name: string): Promise<void> {
+	await item.scrollIntoViewIfNeeded();
+	const view = page.viewportSize() as { width: number; height: number };
+	const box = (await item.boundingBox()) as { x: number; y: number; width: number; height: number };
+	expect(box.x, name).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width, name).toBeLessThanOrEqual(view.width + 0.5);
+	expect(await item.evaluate((element) => {
+		// The first line of it: between two lines of a link there may be nothing of the link.
+		const { x, y, width, height } = element.getClientRects()[0] as DOMRect;
+		// The part of it that is on the screen: a button with many words may be higher than that.
+		const top = Math.max(0, y);
+		const bottom = Math.min(window.innerHeight, y + height);
+		const there = document.elementFromPoint(x + width / 2, (top + bottom) / 2);
+
+		return bottom - top > 8 && there !== null && (element === there || element.contains(there));
+	}), `${name} can be touched`).toBe(true);
+	await item.tap({ trial: true, timeout: 5000 });
+}
+
+const LONG_WORD = 'Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabzeichenverordnung';
+const LONG_QUESTION = {
+	ask: `These pages use it, and each of them will show a gap: ${LONG_WORD}`,
+	lines: [['A page with a rather long title that needs more than one line', '/pages/1'], [LONG_WORD, `/pages/${LONG_WORD}`]],
+	repeat: 60,
+	button: `Yes, I have read all of this and I want to go on although every page will show a gap: ${LONG_WORD}`,
+};
+
+test('keeps a long question and a long button in a dialog within 360 pixels, with everything in reach', async ({ page, lib, disk, messages }) => {
+	messages.allow(/409/);
+	await page.setViewportSize({ width: 360, height: 640 });
+	disk.put('cat.png', quarters(60, 40));
+	const screens = await openLibrary(page, lib, { floes: JSON.stringify([{ on: ['delete'], ...LONG_QUESTION }]) });
+	await screens.tile('cat.png').click();
+	await screens.details.getByRole('button', { name: 'Delete' }).tap();
+
+	await screens.button('Delete').tap();
+
+	await expect(screens.dialog.locator('.questions li')).toHaveCount(120);
+	expect(await screens.dialog.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0);
+	expect((await sidewaysOverflow(page)).page).toBeLessThanOrEqual(0);
+	await expectTouchable(page, screens.dialog.locator('.questions p'), 'the question');
+	await expectTouchable(page, screens.dialog.locator('.questions a').first(), 'the first line');
+	await expectTouchable(page, screens.dialog.locator('.questions a').last(), 'the last line');
+	await expectTouchable(page, screens.button('Cancel'), 'Cancel');
+	await expectTouchable(page, screens.button(/^Yes, I have read/), 'the button to go on');
+	await screens.button(/^Yes, I have read/).tap();
+	await expect(screens.dialog).toHaveCount(0);
+	expect(disk.list()).toEqual([]);
+});
+
+test('keeps a long question and a long button in the editor within 360 pixels, with everything in reach', async ({ page, lib, disk, messages }) => {
+	messages.allow(/409/);
+	await page.setViewportSize({ width: 360, height: 640 });
+	disk.put('pic.png', quarters(120, 80));
+	const screens = await openLibrary(page, lib, { floes: JSON.stringify([{ on: ['edit'], ...LONG_QUESTION }]) });
+	await screens.tile('pic.png').click();
+	await screens.details.getByRole('button', { name: 'Edit picture' }).tap();
+	await page.getByRole('button', { name: 'Turn right' }).tap();
+
+	await screens.button('Save').tap();
+
+	await expect(screens.dialog.locator('.questions li')).toHaveCount(120);
+	expect(await screens.dialog.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0);
+	await expectTouchable(page, screens.dialog.locator('.questions p'), 'the question');
+	await expectTouchable(page, screens.dialog.locator('.questions a').last(), 'the last line');
+	await expectTouchable(page, screens.button('Cancel'), 'Cancel');
+	await expectTouchable(page, screens.button('Save as a copy'), 'Save as a copy');
+	await expectTouchable(page, screens.button(/^Yes, I have read/), 'the button to go on');
+	await expectTouchable(page, screens.dialog.getByRole('button', { name: 'Turn right' }), 'Turn right');
+	await screens.button(/^Yes, I have read/).tap();
+	await expect(screens.dialog).toHaveCount(0);
+	expect([readPng(disk.read('pic.png')).width, readPng(disk.read('pic.png')).height]).toEqual([80, 120]);
 });
 
 test('puts the search box in a line of its own, as wide as the screen', async ({ page, lib }) => {

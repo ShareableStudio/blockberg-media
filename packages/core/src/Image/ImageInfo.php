@@ -55,8 +55,10 @@ final class ImageInfo
     {
         return match ($mime) {
             // Each frame starts with a graphic control block followed by an image or another extension.
-            'image/gif' => preg_match_all('/\x00\x21\xF9\x04.{4}\x00[\x2C\x21]/s', $content) > 1,
-            'image/webp' => str_contains(substr($content, 0, 64), 'ANIM'),
+            'image/gif' => preg_match_all('/\x21\xF9\x04.{4}\x00[\x2C\x21]/s', $content) > 1,
+            // A bit of the first part says so. The mark "ANIM" comes later, behind a colour profile of any length.
+            'image/webp' => substr($content, 12, 4) === 'VP8X' && (ord($content[20] ?? "\0") & 2) !== 0,
+            'image/png' => str_contains((string) strstr($content, 'IDAT', true), 'acTL'),
             default => false,
         };
     }

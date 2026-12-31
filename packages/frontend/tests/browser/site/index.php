@@ -24,6 +24,8 @@ declare(strict_types=1);
  * list of floes that are asked before a change, each {"on": ["delete", …], "ask" or "refuse": text, "lines": [[text,
  * address], …], "repeat": how many times the lines come, "button": text, "names": the only items it is about}. "{to}" in
  * a text is where the item goes.
+ * folders: a JSON list of folders with permissions of their own, {"docs": "View,Rename", …}, for the folder and all in it.
+ * The last one that fits counts, and "only" everywhere else.
  * For its look: styles=/a.css,/b.css, title=TEXT, logo=/a.png, fixed=vi (the option "locale").
  */
 
@@ -137,10 +139,21 @@ $floe = static fn (array $rule): object => new class ($rule) implements BeforeDe
 };
 
 $only = isset($_GET['only']) ? explode(',', $_GET['only']) : null;
+$folders = json_decode($_GET['folders'] ?? '{}', true, 8, JSON_THROW_ON_ERROR);
+$access = static function (Permission $permission, StoragePath $path) use ($only, $folders): bool {
+    $allowed = $only;
+    foreach ($folders as $folder => $permissions) {
+        if ($path->isWithin(StoragePath::from($folder))) {
+            $allowed = explode(',', $permissions);
+        }
+    }
+
+    return $allowed === null || in_array($permission->name, $allowed, true);
+};
 (new MediaLibrary(new Config(
     folder: $root . '/runtime/browser/' . $name,
     url: '/uploads/' . $name,
-    access: isset($_GET['nobody']) ? null : fn (Permission $permission): bool => $only === null || in_array($permission->name, $only, true),
+    access: isset($_GET['nobody']) ? null : $access,
     allowSvg: isset($_GET['svg']),
     allowUrl: isset($_GET['url']),
     slugNames: isset($_GET['slug']),

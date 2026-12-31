@@ -2,6 +2,8 @@
 
 A free file manager and media library for any PHP app. Works with any editor, or none.
 
+**[Try it in your browser](https://blockberg.dev/demo/media/)**, with nothing to install. Your files stay on your device.
+
 ![The library: folders on the left, pictures in the middle, the details of the chosen one on the right](docs/images/library.png)
 
 ## Contents

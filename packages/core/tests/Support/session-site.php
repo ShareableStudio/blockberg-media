@@ -54,14 +54,18 @@ register_shutdown_function(static function () use ($note, $query): void {
 
 final class SlowStorage implements Storage
 {
-    public function __construct(private readonly Storage $inner, private readonly bool $slow)
+    public function __construct(private readonly Storage $inner, private readonly bool $slow, private readonly \Closure $note)
     {
     }
 
     public function list(StoragePath $folder): array
     {
         if ($this->slow) {
+            // Which worker of the server has the request, and when it starts and ends: the test needs to know whether
+            // two requests ran side by side.
+            ($this->note)('slow-start ' . getmypid() . ' ' . sprintf('%.6f', microtime(true)));
             usleep(1_000_000);
+            ($this->note)('slow-end ' . getmypid() . ' ' . sprintf('%.6f', microtime(true)));
         }
 
         return $this->inner->list($folder);
@@ -129,5 +133,5 @@ $own = new class () implements Csrf {
         return isset($query['nosession']) || isset($_SESSION['user']);
     },
     csrf: isset($query['nosession']) ? $own : null,
-    storage: new SlowStorage(new LocalStorage((string) $query['dir']), isset($query['slow'])),
+    storage: new SlowStorage(new LocalStorage((string) $query['dir']), isset($query['slow']), $note),
 )))->run();

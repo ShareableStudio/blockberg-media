@@ -340,6 +340,8 @@ test('saves the alt text of the file it was typed for when another file is click
 
 	await expect(screens.tile('b.png')).toHaveAttribute('aria-selected', 'true');
 	await expect(screens.details.getByLabel('Description (alt text)')).toHaveValue('');
+	// The save is on its way when the other file is chosen: a reload before the answer would cancel it.
+	await expect(screens.notice).toHaveText('Saved');
 	await page.reload();
 	await screens.ready();
 	await screens.choose('a.png');

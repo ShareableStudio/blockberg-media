@@ -73,6 +73,8 @@ test('moves down and up by a row', async ({ page, lib, disk }) => {
 	const screens = await openLibrary(page, lib);
 	await page.getByLabel('Sort').selectOption('name');
 	await expect.poll(() => screens.tiles.count()).toBe(30);
+	// The same 30 files are shown before and after the sort arrives: wait for the order, or the focus lands on a tile of the old one.
+	await expect(screens.tiles.first()).toHaveAttribute('aria-label', 'pic-01.png');
 	const columns = await screens.tiles.evaluateAll((tiles) => tiles.filter((tile) => (tile as HTMLElement).offsetTop === (tiles[0] as HTMLElement).offsetTop).length);
 	expect(columns).toBeGreaterThan(1);
 	await screens.tiles.first().focus();

@@ -281,29 +281,59 @@ final class SessionReleaseTest extends MediaTestCase
         $this->signIn();
         $query = ['folder' => '', 'slow' => '1'];
 
-        // Two workers can end up with both connections one after the other: the best of three tries counts. With the
-        // session held, every try takes two seconds.
-        $best = PHP_FLOAT_MAX;
-        for ($try = 0; $try < 3 && $best >= 1.8; $try++) {
-            $multi = curl_multi_init();
-            $handles = [$this->curl($this->url('items', $query)), $this->curl($this->url('items', $query))];
-            foreach ($handles as $handle) {
-                curl_multi_add_handle($multi, $handle);
+        // php -S gives a worker every connection that is waiting when it wakes up, and a worker answers them one
+        // after the other: two requests sent at the same moment can end up in one worker, whatever the session does.
+        // So the second request is sent when the first is running, and its worker is busy and takes no more.
+        $multi = curl_multi_init();
+        $first = $this->curl($this->url('items', $query));
+        $second = $this->curl($this->url('items', $query));
+        curl_multi_add_handle($multi, $first);
+        $secondAdded = false;
+        $deadline = microtime(true) + 20;
+        do {
+            curl_multi_exec($multi, $running);
+            curl_multi_select($multi, 0.02);
+            if (!$secondAdded && $this->slowRuns() !== []) {
+                curl_multi_add_handle($multi, $second);
+                $secondAdded = true;
+                $running = 1;
             }
+        } while ($running > 0 && microtime(true) < $deadline);
 
-            $started = microtime(true);
-            do {
-                curl_multi_exec($multi, $running);
-                curl_multi_select($multi, 0.05);
-            } while ($running > 0);
-            $best = min($best, microtime(true) - $started);
+        self::assertTrue($secondAdded, 'The first request never reached the slow part.');
+        foreach ([$first, $second] as $handle) {
+            self::assertSame(200, curl_getinfo($handle, CURLINFO_RESPONSE_CODE));
+        }
+        $runs = $this->slowRuns();
+        self::assertCount(2, $runs, implode("\n", $this->facts()));
+        // With the session held until the end, the second would start when the first is over.
+        [, $end1] = $runs[0];
+        [$start2] = $runs[1];
+        self::assertLessThan($end1, $start2, 'The second request waited for the first.');
+    }
 
-            foreach ($handles as $handle) {
-                self::assertSame(200, curl_getinfo($handle, CURLINFO_RESPONSE_CODE));
+    /** @return list<array{float, float}> start and end of each run of the slow part, in the order they started */
+    private function slowRuns(): array
+    {
+        $starts = [];
+        $ends = [];
+        foreach ($this->facts() as $line) {
+            $fields = explode(' ', $line);
+            if (($fields[0] ?? '') === 'slow-start') {
+                $starts[$fields[1]][] = (float) $fields[2];
+            } elseif (($fields[0] ?? '') === 'slow-end') {
+                $ends[$fields[1]][] = (float) $fields[2];
             }
         }
+        $runs = [];
+        foreach ($starts as $pid => $times) {
+            foreach ($times as $index => $start) {
+                $runs[] = [$start, $ends[$pid][$index] ?? PHP_FLOAT_MAX];
+            }
+        }
+        usort($runs, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
-        self::assertLessThan(1.8, $best);
+        return $runs;
     }
 
     public function testHandleNeverClosesTheSession(): void

@@ -92,7 +92,7 @@ export const test = base.extend<Fixtures>({
 	// Playwright reads the fixtures a function needs from its first parameter, so it has to be a pattern, even an empty one.
 	// eslint-disable-next-line no-empty-pattern
 	lib: async ({}, use, info) => {
-		const hash = createHash('sha1').update(info.titlePath.join('|') + info.project.name).digest('hex').slice(0, 8);
+		const hash = createHash('sha1').update(info.titlePath.join('|') + info.project.name + info.repeatEachIndex).digest('hex').slice(0, 8);
 		await use(`${slug(info.title)}-${hash}`);
 	},
 

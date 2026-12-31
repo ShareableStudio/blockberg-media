@@ -25,6 +25,7 @@ Not released yet.
 - Deleting a folder that also has files of types the library doesn't show is no longer silent: the user is asked first.
   **For clients of the HTTP API:** `delete` then answers 409 `needs_confirmation`; send it again with `confirmed: true`
 - The picture editor shows an error itself, where it was hidden behind the editor before
+- A dialog or the picture editor, opened right after the one before was closed, is no longer lost
 - The screens can take [the look of your app](docs/theming.md): CSS variables with the prefix `--blockberg-media-`, dark
   themes included, in stylesheets given with `styles`. The frame of the picker reads them too
 - `title`, `logo` and `locale` set the heading, a picture before it, and a fixed language

@@ -51,7 +51,7 @@ final class FileType
     /** The pictures the library knows, among them all that its image drivers can open. */
     public static function hasPixels(string $mime): bool
     {
-        return in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-ms-bmp'], true);
+        return in_array($mime, ['image/jpeg', 'image/png', 'image/apng', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-ms-bmp'], true);
     }
 
     /**
@@ -79,7 +79,8 @@ final class FileType
 
         return [
             new self('image', ['jpg', 'jpeg'], 'image/jpeg', ['image/jpeg']),
-            new self('image', ['png'], 'image/png', ['image/png']),
+            // The second one is a moving PNG, since PHP 8.6.
+            new self('image', ['png'], 'image/png', ['image/png', 'image/apng']),
             new self('image', ['gif'], 'image/gif', ['image/gif']),
             new self('image', ['webp'], 'image/webp', ['image/webp']),
             new self('image', ['avif'], 'image/avif', ['image/avif']),

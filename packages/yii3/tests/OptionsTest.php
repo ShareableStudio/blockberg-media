@@ -84,6 +84,29 @@ final class OptionsTest extends TestCase
         self::assertFileDoesNotExist($app->media() . '/photo.png');
     }
 
+    public function testTheLookReachesThePage(): void
+    {
+        $app = $this->app(['permission' => 'media', 'options' => ['styles' => ['/css/a.css?v=2', '/css/b.css'], 'title' => 'Our pictures', 'logo' => '/images/logo.svg', 'locale' => 'vi']]);
+        $app->signIn();
+
+        $response = $app->get('app', ['locale' => 'en']);
+
+        self::assertSame(200, $response->getStatusCode());
+        $html = (string) $response->getBody();
+        self::assertStringContainsString('<html lang="vi" data-locale="vi">', $html);
+        self::assertStringContainsString('<title>Our pictures</title>', $html);
+        self::assertStringContainsString('"><link rel="stylesheet" href="/css/a.css?v=2"><link rel="stylesheet" href="/css/b.css"><script', $html);
+        self::assertStringContainsString('<div id="app" data-title="Our pictures" data-logo="/images/logo.svg" data-fixed-locale></div>', $html);
+    }
+
+    public function testAnEmptyTitleStaysAnEmptyTitle(): void
+    {
+        $app = $this->app(['permission' => 'media', 'options' => ['title' => '']]);
+        $app->signIn();
+
+        self::assertStringContainsString('<div id="app" data-title=""></div>', (string) $app->get('app')->getBody());
+    }
+
     public function testAnUnknownOptionFailsAndNamesTheOption(): void
     {
         $app = $this->app(['permission' => 'media', 'options' => ['slugNamse' => true]]);

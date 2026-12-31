@@ -334,10 +334,13 @@ function isNarrow(): boolean {
 	return window.matchMedia('(max-width: 1000px)').matches;
 }
 
-/** Where the details lie over the files, ticking several boxes must not bring them up each time. */
+/**
+ * Ticking a box leaves closed details closed. Where they lie over the files it closes them too: ticking several boxes
+ * must not bring them up each time.
+ */
 function showDetails(event: MouseEvent): void {
 	const isTicking = event.target instanceof Element && event.target.closest('.tile-box') !== null;
-	detailsAreHidden.value = isTicking && isNarrow();
+	detailsAreHidden.value = isTicking && (detailsAreHidden.value || isNarrow());
 }
 </script>
 
@@ -398,6 +401,9 @@ function showDetails(event: MouseEvent): void {
 			<ul v-if="library.settings !== null" class="tree">
 				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" @menu="openTreeMenu" />
 			</ul>
+			<button v-if="picker === null && !look.hasFixedLocale" type="button" class="button only-small" @click="context.setLocale(locale === 'vi' ? 'en' : 'vi')">
+				{{ t('switchLanguage') }}
+			</button>
 		</nav>
 		<div v-if="treeIsOpen" class="shade" @click="treeIsOpen = false" />
 

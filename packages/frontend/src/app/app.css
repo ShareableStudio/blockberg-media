@@ -1380,6 +1380,10 @@ select.input:hover {
 		transition: transform 0.2s, visibility 0.2s;
 	}
 
+	.side .only-small {
+		margin: 16px 8px;
+	}
+
 	.side.is-open {
 		visibility: visible;
 		transform: none;
@@ -1450,6 +1454,33 @@ select.input:hover {
 
 	.editor .button:not(.is-square) {
 		padding: 0 11px;
+	}
+}
+
+/* A phone on its side is low: one row for each bar leaves the height to the files and the picture. */
+
+@media (min-width: 560px) and (max-width: 760px) {
+	.head {
+		flex-wrap: nowrap;
+	}
+
+	.search {
+		flex-basis: 0;
+		order: 0;
+		min-width: 160px;
+	}
+
+	.crumbs {
+		flex-basis: auto;
+	}
+
+	.bar .select {
+		flex: none;
+	}
+
+	.editor-bar.is-top strong {
+		flex: 1 1 0;
+		min-width: 120px;
 	}
 }
 

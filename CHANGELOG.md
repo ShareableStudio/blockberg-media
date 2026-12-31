@@ -8,6 +8,9 @@ All packages share one version. What changes for users is listed here; versions 
 - On a phone the details of a file take the whole screen above the buttons
 - The name of the file and the button to close its details stay while you scroll
 - With a finger the tick box of a file is easier to touch: a touch beside it opened the details
+- A phone on its side shows more files, and a larger picture while you edit it
+- The button for the language is on a phone too, in the menu with the folders
+- Details you closed stay closed while you tick files
 
 ## 1.1.0
 

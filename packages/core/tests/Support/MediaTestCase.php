@@ -117,7 +117,7 @@ abstract class MediaTestCase extends TestCase
             $config,
             $config->storage ?? new LocalStorage($config->folder),
             $config->details ?? new JsonDetailsStore($files),
-            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels),
+            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels, $config->moreTypes),
             new UrlDownload($guard ?? new UrlGuard(), $fetcher ?? new FakeFetcher()),
             $images,
             new Thumbnails($files, $images),

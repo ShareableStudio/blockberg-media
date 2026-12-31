@@ -5,7 +5,7 @@ The defaults are the strict ones.
 | Risk | What the library does |
 |---|---|
 | Forgotten sign-in | Refuses everything until `access` is given |
-| Uploading code | Allows a list of types, compares the content with the extension (Office files: only that they are ZIP files), and refuses names such as `a.php.jpg` |
+| Uploading code | Allows a list of types, compares the content with the extension (new Office files: only that they are ZIP files), and refuses names such as `a.php.jpg`. Old Office files and archives are off; types of your own can't be ones that run |
 | Running an uploaded file | Writes an `.htaccess` for Apache. **nginx needs the rule below** |
 | Leaving the folder | Refuses `..`, hidden files and symbolic links |
 | SVG with script | Refuses SVG. With `allowSvg: true` it is cleaned |
@@ -49,6 +49,8 @@ The headers for SVG files need `mod_headers`. Caddy and IIS don't read `.htacces
   `access` too, not only in the web server
 - Thumbnails, alt texts and captions are in `.blockberg` inside the media folder. To keep them away from the web
   server, set `dataFolder` to a folder outside it
+- With `moreTypes` you can allow archives and old Office files. What is inside is not checked: an archive can hold a program,
+  a document a macro
 - With Imagick, a moving WebP with many pictures in it gets no thumbnail: reading them all would fill the memory of the
   server
 - Location data is removed from JPEG only, not from PNG, WebP, AVIF or video

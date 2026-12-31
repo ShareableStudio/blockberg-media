@@ -163,7 +163,8 @@ final class FileTypeGuard
             throw new FileTypeException(sprintf('The content of the file is not that of a .%s file.', $name->extension()));
         }
 
-        if ($type->isRaster()) {
+        // Whatever the application calls it: a floe can hand it to an image driver, which relies on this check.
+        if ($type->isRaster() || FileType::hasPixels($detected)) {
             $this->checkPixels($type, $file);
         }
         if ($type->mime === 'image/svg+xml') {

@@ -8,7 +8,7 @@ This file is part of Blockberg Media.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from 'vue';
-import { nameOf, parentOf, stepsTo } from '../core/paths';
+import { nameOf, stepsTo } from '../core/paths';
 import type { SortKey } from '../core/library';
 import type { TextKey } from '../core/i18n';
 import type { Kind, MediaFile, MediaFolder, Permission, PickerRequest } from '../core/types';
@@ -272,7 +272,7 @@ async function openTreeMenu(event: MouseEvent, folder: Pick<MediaFolder, 'id' | 
 	// Without an answer, or with a late one, there is only Open.
 	const none: Permission[] = [];
 	const can = await Promise.race([
-		library.permissionsIn(parentOf(folder.id)).catch(() => none),
+		library.permissionsIn(folder.id).catch(() => none),
 		new Promise<Permission[]>((resolve) => window.setTimeout(resolve, 1000, none)),
 	]);
 	// Meanwhile the user may have gone on, or the folder may have moved.

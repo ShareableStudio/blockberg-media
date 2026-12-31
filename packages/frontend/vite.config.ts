@@ -35,6 +35,8 @@ const banner = (): Plugin => ({
 export default defineConfig(({ mode }) => ({
 	plugins: [vue(), banner()],
 	define: mode === 'test' ? {} : { 'process.env.NODE_ENV': '"production"' },
+	// LightDark in lightningcss. Its replacement of light-dark() needs a color-scheme without a variable, and ours has one.
+	css: { lightningcss: { exclude: 1 << 20 } },
 	build: {
 		outDir: '../core/dist',
 		emptyOutDir: mode !== 'picker',

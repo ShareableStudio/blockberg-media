@@ -121,15 +121,15 @@ function show(address: string, options: PickerOptions): Promise<MediaFile[] | nu
 		border: '0',
 		padding: window.innerWidth > 760 ? '3vh 3vw' : '0',
 		'box-sizing': 'border-box',
-		background: 'var(--blockberg-backdrop, rgb(0 0 0 / 60%))',
+		background: 'var(--blockberg-media-backdrop, rgb(0 0 0 / 60%))',
 		overflow: 'hidden',
 	});
 	style(frame, {
 		width: '100%',
 		height: '100%',
 		border: '0',
-		'border-radius': window.innerWidth > 760 ? 'calc(var(--blockberg-radius, 8px) * 1.75)' : '0',
-		background: 'var(--blockberg-paper, #fff)',
+		'border-radius': window.innerWidth > 760 ? 'calc(var(--blockberg-media-radius, 8px) * 1.75)' : '0',
+		background: 'var(--blockberg-media-paper, #fff)',
 		display: 'block',
 	});
 	style(close, {
@@ -138,11 +138,11 @@ function show(address: string, options: PickerOptions): Promise<MediaFile[] | nu
 		top: 'calc(3vh + 10px)',
 		right: 'calc(3vw + 10px)',
 		padding: '8px 14px',
-		border: '1px solid var(--blockberg-text, #111)',
-		'border-radius': 'var(--blockberg-radius, 8px)',
-		background: 'var(--blockberg-paper, #fff)',
-		color: 'var(--blockberg-text, #111)',
-		font: '600 14px var(--blockberg-font, system-ui, sans-serif)',
+		border: '1px solid var(--blockberg-media-text, #111)',
+		'border-radius': 'var(--blockberg-media-radius, 8px)',
+		background: 'var(--blockberg-media-paper, #fff)',
+		color: 'var(--blockberg-media-text, #111)',
+		font: '600 14px var(--blockberg-media-font, system-ui, sans-serif)',
 	});
 	close.type = 'button';
 	close.textContent = text(locale, 'close');

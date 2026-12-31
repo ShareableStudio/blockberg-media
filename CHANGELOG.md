@@ -3,6 +3,12 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.1
+
+- On a phone the details of a file take the whole screen above the buttons
+- The name of the file and the button to close its details stay while you scroll
+- With a finger the tick box of a file is easier to touch: a touch beside it opened the details
+
 ## 1.1.0
 
 - `blockberg/media-s3`: a Blockberg Floe that keeps the files on Amazon S3 or Cloudflare R2

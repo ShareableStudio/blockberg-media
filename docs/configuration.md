@@ -98,8 +98,23 @@ An action on a folder takes everything in it along, without asking for each file
 `isset($_SESSION['user_id'])` alone lets everybody who is signed in delete files too. If anyone can register on your
 site, check a role, or give each user a folder.
 
-The permissions are `View`, `Upload`, `CreateFolder`, `Rename`, `Move`, `Copy`, `Delete`, `EditImage` and
-`EditDetails`. Instead of a function you can give an object that implements `Access`.
+Instead of a function you can give an object that implements `Access`. These are the permissions:
+
+| Permission | Allows | Asked for |
+|---|---|---|
+| `View` | See, search and download files | The folder or file |
+| `Upload` | Upload files, also from a web address | The folder |
+| `CreateFolder` | Create a folder | The folder it goes into, and the new one |
+| `Rename` | Rename, together with `View` | The old and the new path |
+| `Move` | Move, together with `View` | What is moved, and the folder it goes into |
+| `Copy` | Duplicate, together with `View` | What is copied, and the folder it goes into |
+| `Delete` | Delete | What is deleted |
+| `EditImage` | Edit a picture. "Save as a copy" also needs `View` and `Copy` | The picture |
+| `EditDetails` | Change the alt text and the caption | The file |
+
+The screens show only the buttons and menu entries that are allowed in the folder. When your function refuses a single
+file in it, its buttons are still there, and the server refuses the action. To have the user asked first, or to refuse
+with a reason of your own, write a [floe](floes.md#before-something-is-changed).
 
 When you use `run()`, the session is closed once the first permission was given, so many thumbnails load at the same
 time. `access` can still read `$_SESSION`; write to it before `run()`.

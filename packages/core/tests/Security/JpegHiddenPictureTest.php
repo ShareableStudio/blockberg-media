@@ -16,6 +16,7 @@ namespace Blockberg\Media\Tests\Security;
 use Blockberg\Media\Exception\ImageException;
 use Blockberg\Media\Image\JpegMetadata;
 use Blockberg\Media\Tests\Support\Images;
+use Blockberg\Media\Tests\Support\Jpeg;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -86,49 +87,39 @@ final class JpegHiddenPictureTest extends MediaTestCase
         self::assertSame([32, 16], array_slice((array) getimagesizefromstring($clean), 0, 2));
     }
 
+    public function testTheRestartFixtureIsAPictureThatCanBeDrawn(): void
+    {
+        $jpeg = Jpeg::withRestartMarkers();
+
+        self::assertSame([16, 16], array_slice((array) getimagesizefromstring($jpeg), 0, 2));
+        $image = imagecreatefromstring($jpeg);
+        self::assertNotFalse($image, 'The fixture cannot be drawn.');
+        self::assertSame(3, substr_count($jpeg, "\xFF\xD0") + substr_count($jpeg, "\xFF\xD1") + substr_count($jpeg, "\xFF\xD2"));
+    }
+
     public function testAJpegWithRestartMarkersInsideThePixelsPassesUnchangedInThePixels(): void
     {
-        $jpeg = $this->withRestartMarkers();
+        $jpeg = Jpeg::withRestartMarkers();
         $scan = substr($jpeg, (int) strpos($jpeg, "\xFF\xDA"));
 
         $clean = JpegMetadata::clean($jpeg);
 
-        self::assertSame([64, 64], array_slice((array) getimagesizefromstring($clean), 0, 2));
+        self::assertSame([16, 16], array_slice((array) getimagesizefromstring($clean), 0, 2));
         self::assertStringContainsString($scan, $clean, 'The pixels were changed.');
         self::assertStringContainsString("\xFF\xD0", $clean);
     }
 
     public function testAnUploadOfAJpegWithRestartMarkersIsStoredWithThem(): void
     {
-        $jpeg = $this->withRestartMarkers();
+        $jpeg = Jpeg::withRestartMarkers();
         $this->useLibrary();
 
         $response = $this->send(Requests::upload('', 'restart.jpg', $jpeg));
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $stored = (string) file_get_contents($this->root . '/restart.jpg');
-        self::assertSame([64, 64], array_slice((array) getimagesizefromstring($stored), 0, 2));
+        self::assertSame([16, 16], array_slice((array) getimagesizefromstring($stored), 0, 2));
         self::assertStringContainsString("\xFF\xD0", $stored);
         self::assertNotFalse(imagecreatefromstring($stored), 'The stored picture cannot be drawn.');
-    }
-
-    /** A real picture that was written with a restart marker after every block of pixels. */
-    private function withRestartMarkers(): string
-    {
-        if (!class_exists(\Imagick::class)) {
-            self::markTestSkipped('The imagick extension is needed to write a JPEG with restart markers.');
-        }
-
-        $image = new \Imagick();
-        $image->newPseudoImage(64, 64, 'gradient:red-blue');
-        $image->setImageFormat('jpeg');
-        $image->setOption('jpeg:restart-interval', '1');
-        $jpeg = $image->getImageBlob();
-        $image->clear();
-
-        self::assertStringContainsString("\xFF\xDD", $jpeg, 'The fixture has no restart interval.');
-        self::assertStringContainsString("\xFF\xD0", $jpeg, 'The fixture has no restart marker.');
-
-        return $jpeg;
     }
 }

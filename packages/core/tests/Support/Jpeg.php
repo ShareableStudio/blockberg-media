@@ -77,6 +77,27 @@ final class Jpeg
         return self::segment(0xE2, "ICC_PROFILE\0\x01\x01" . $profile);
     }
 
+    /**
+     * A grey picture of 16 x 16 that is written in four pieces with a restart marker (D0, D1, D2) between them, as
+     * cameras and editors write one. Made by hand, so that it does not depend on what an image library can write.
+     */
+    public static function withRestartMarkers(): string
+    {
+        $quantization = self::segment(0xDB, "\x00" . str_repeat("\x10", 64));
+        $frame = self::segment(0xC0, pack('CnnC', 8, 16, 16, 1) . "\x01\x11\x00");
+        // Two codes of two bits each: DC "00" size 0 and "01" size 2; AC "00" end of block and "01" a run of 16 zeros.
+        $dc = self::segment(0xC4, "\x00" . pack('C16', 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) . "\x00\x02");
+        $ac = self::segment(0xC4, "\x10" . pack('C16', 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) . "\x00\xF0");
+        $interval = self::segment(0xDD, pack('n', 1));
+        $scan = self::segment(0xDA, "\x01\x01\x00\x00\x3F\x00");
+        // One block: DC "01" + "11" (3), then end of block "00", padded with ones.
+        $block = "\x73";
+
+        return "\xFF\xD8" . self::segment(0xE0, "JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
+            . $quantization . $frame . $dc . $ac . $interval . $scan
+            . $block . "\xFF\xD0" . $block . "\xFF\xD1" . $block . "\xFF\xD2" . $block . "\xFF\xD9";
+    }
+
     /** Puts segments behind the first one (the JFIF header GD writes). */
     public static function withSegments(string $jpeg, string ...$segments): string
     {

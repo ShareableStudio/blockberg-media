@@ -42,6 +42,7 @@ use Blockberg\Media\Storage\TemporaryFile;
 final class Services
 {
     public readonly Names $names;
+    public readonly Hooks $hooks;
 
     public function __construct(
         public readonly Config $config,
@@ -55,6 +56,7 @@ final class Services
         private readonly ?ImageSizes $sizes = null,
     ) {
         $this->names = new Names($config->floes);
+        $this->hooks = new Hooks($config->floes, $storage, $types);
     }
 
     /** For what is shown in a list. Whether an action may run is decided by the ActionRunner alone. */

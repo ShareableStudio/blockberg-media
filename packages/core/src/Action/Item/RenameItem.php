@@ -31,6 +31,7 @@ final class RenameItem implements Action
         public readonly StoragePath $path,
         string $name,
         Names $names = new Names(),
+        public readonly bool $isConfirmed = false,
     ) {
         // The disk may not be asked before the permission is checked, so the old name tells a file from a folder.
         $name = $path->extension() === '' ? $names->folder($name) : $names->file($name);
@@ -52,6 +53,7 @@ final class RenameItem implements Action
         }
 
         if (!$this->path->equals($this->to)) {
+            $services->hooks->beforeRename($item, $this->to, $this->isConfirmed);
             Mover::move($services, $item, $this->to);
         }
 

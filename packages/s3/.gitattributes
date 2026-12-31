@@ -1,0 +1,4 @@
+# Not in the downloads Composer makes.
+/tests export-ignore
+/phpunit.xml.dist export-ignore
+/.gitattributes export-ignore

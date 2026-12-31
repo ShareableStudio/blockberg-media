@@ -3,6 +3,13 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.0
+
+Not released yet.
+
+- `blockberg/media-s3`: a Blockberg Floe that keeps the files on Amazon S3 or Cloudflare R2
+- Two new places for floes: `StoresFiles` and `StoresData`
+
 ## 1.0.0
 
 The first version.

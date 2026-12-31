@@ -68,6 +68,13 @@ final class AppPageLookTest extends MediaTestCase
         yield 'spaces around it' => ['  Our pictures ', 'Our pictures', 'Our pictures'];
         yield 'empty' => ['', 'Library', ''];
         yield 'only spaces' => [" \t\n ", 'Library', ''];
+        yield 'only a no-break space' => ["\u{A0}", 'Library', ''];
+        yield 'only an ideographic space' => ["\u{3000}", 'Library', ''];
+        yield 'only a zero width space' => ["\u{200B}", 'Library', ''];
+        yield 'only spaces of all kinds' => ["\u{A0} \u{3000}\u{200B}\n", 'Library', ''];
+        yield 'an emoji at the end' => ['Our pictures 📷', 'Our pictures 📷', 'Our pictures 📷'];
+        yield 'an emoji of several characters at the end' => ["Our family 👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}", "Our family 👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}", "Our family 👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}"];
+        yield 'invalid UTF-8' => [" Our\xFF pictures\xC3 ", "Our\u{FFFD} pictures\u{FFFD}", "Our\u{FFFD} pictures\u{FFFD}"];
         yield 'a zero' => ['0', '0', '0'];
         yield 'other letters' => ['Ảnh của chúng tôi', 'Ảnh của chúng tôi', 'Ảnh của chúng tôi'];
         yield 'html' => ['<b>Tom</b> & "Jerry\'s"', '<b>Tom</b> & "Jerry\'s"', '<b>Tom</b> & "Jerry\'s"'];

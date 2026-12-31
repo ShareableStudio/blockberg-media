@@ -329,6 +329,29 @@ final class BeforeHooksTest extends MediaTestCase
         self::assertFileExists($this->root . '/album/one.png');
     }
 
+    public static function otherCases(): iterable
+    {
+        yield 'file' => ['cat.png', 'Cat.png'];
+        yield 'folder' => ['album', 'Album'];
+    }
+
+    #[DataProvider('otherCases')]
+    public function testChangingOnlyTheCaseOfANameIsAskedAndThenWorks(string $path, string $name): void
+    {
+        $floe = new AsksBefore(Answer::ask('Sure?'));
+        $this->useFloes($floe);
+        $fields = ['path' => $path, 'name' => $name];
+
+        $this->assertError($this->send(Requests::post('rename', $fields)), 409, 'needs_confirmation');
+        self::assertContains($path, scandir($this->root));
+        $response = $this->send(Requests::post('rename', $fields + ['confirmed' => '1']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame([['rename', $path, $name], ['rename', $path, $name]], $floe->asked);
+        self::assertContains($name, scandir($this->root));
+        self::assertNotContains($path, scandir($this->root));
+    }
+
     // ---- when nobody is asked
 
     public static function notAsked(): iterable
@@ -339,6 +362,9 @@ final class BeforeHooksTest extends MediaTestCase
         yield 'renaming what is missing' => ['rename', ['path' => 'missing.png', 'name' => 'new.png'], 404, 'not_found'];
         yield 'renaming to a script' => ['rename', ['path' => 'cat.png', 'name' => 'cat.php'], 415, 'file_type'];
         yield 'renaming to another type' => ['rename', ['path' => 'cat.png', 'name' => 'cat.jpg'], 415, 'file_type'];
+        yield 'renaming to a name that is taken' => ['rename', ['path' => 'cat.png', 'name' => 'dog.png'], 409, 'conflict'];
+        yield 'renaming to a name that is taken, confirmed' => ['rename', ['path' => 'cat.png', 'name' => 'dog.png', 'confirmed' => '1'], 409, 'conflict'];
+        yield 'renaming a folder to a name that is taken' => ['rename', ['path' => 'album', 'name' => 'taken'], 409, 'conflict'];
         yield 'renaming a folder to a script' => ['rename', ['path' => 'album', 'name' => 'album.php'], 415, 'file_type'];
         yield 'moving what is missing' => ['move', ['paths' => ['missing.png'], 'target' => 'sub'], 404, 'not_found'];
         yield 'moving a file of another type' => ['move', ['paths' => ['notes.xyz'], 'target' => 'sub'], 404, 'not_found'];

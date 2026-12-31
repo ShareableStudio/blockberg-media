@@ -333,6 +333,42 @@ test('keeps the frame of the keyboard blue in the picture editor, and takes it f
 	expect(await colourOf(editor.locator(':focus'), 'outline-color')).toEqual([0x2f, 0x6b, 0xff, 1]);
 });
 
+for (const [where, viewport] of [['on a desktop', { width: 1280, height: 720 }], ['at 360 pixels', { width: 360, height: 640 }]] as const) {
+	test(`can read the question of a floe in the dark example, ${where}`, async ({ page, lib, disk, messages }) => {
+		messages.allow(/409/);
+		await page.setViewportSize(viewport);
+		seed(disk);
+		const rule = { on: ['delete', 'edit'], ask: 'These pages use it:', lines: [['Home', '/pages/1'], ['A page without a link']], button: 'Go on' };
+		const screens = await openThemed(page, lib, disk, documentedDark(), { floes: JSON.stringify([rule]) });
+		/** The question, its lines and the buttons: all are there, on the screen, and strong enough. */
+		const expectReadable = async (): Promise<void> => {
+			await expect(screens.dialog.locator('.questions li')).toHaveText(['Home', 'A page without a link']);
+			// It waits half a second, and what is switched off is not measured.
+			await expect(screens.button('Go on')).toBeEnabled();
+			await page.mouse.move(0, 0);
+			const texts = (await contrasts(screens.dialog)).map(({ what }) => what).join('\n');
+			for (const text of ['These pages use it:', 'Home', 'A page without a link', 'Cancel', 'Go on']) {
+				expect(texts).toContain(`"${text}"`);
+				await expect(screens.dialog.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+			}
+			await expect.poll(() => weakTexts(screens.dialog)).toEqual([]);
+		};
+
+		await screens.choose('cat.png');
+		await screens.details.getByRole('button', { name: 'Delete' }).click();
+		await screens.button('Delete').click();
+		await expect(screens.dialog).toHaveCSS('background-color', DARK.paper);
+		await expectReadable();
+		await screens.button('Cancel').click();
+
+		await screens.details.getByRole('button', { name: 'Edit picture' }).click();
+		await page.getByRole('button', { name: 'Turn right' }).click();
+		await screens.button('Save').click();
+		await expect(screens.dialog).toHaveClass(/editor/);
+		await expectReadable();
+	});
+}
+
 test('has no round corner anywhere with a radius of 0px', async ({ page, lib, disk }) => {
 	seed(disk);
 	const screens = await openThemed(page, lib, disk, ':root { --blockberg-media-radius: 0px; }');
@@ -360,6 +396,24 @@ test('makes larger parts rounder than the radius of a theme', async ({ page, lib
 
 	await expect(screens.button('Create')).toHaveCSS('border-radius', '12px');
 	await expect(screens.dialog).toHaveCSS('border-radius', '21px');
+});
+
+test('shows the question of the library with the corners, the font and the language of the application', async ({ page, lib, disk, messages }) => {
+	messages.allow(/409/);
+	disk.put('docs/data.sql', 'x').put('docs/run.exe', 'x');
+	const css = ':root { --blockberg-media-radius: 3px; --blockberg-media-font: Georgia, serif; }';
+	const screens = await openThemed(page, lib, disk, css, { fixed: 'vi', locale: 'en' });
+	await screens.folderCard('docs').locator('.folder-more').click();
+	await screens.folderCard('docs').getByRole('button', { name: 'Xoá', exact: true }).click();
+	await screens.button('Xoá').click();
+
+	const question = screens.dialog.locator('.questions');
+	await expect(question).toHaveText('Thao tác này xoá cả 2 tệp thuộc loại không hiển thị ở đây.');
+	await expect(question).toHaveCSS('border-radius', '3px');
+	for (const part of [question.locator('p'), screens.button('Vẫn tiếp tục'), screens.button('Huỷ')]) {
+		await expect(part).toHaveCSS('font-family', 'Georgia, serif');
+	}
+	expect(disk.list('docs')).toEqual(['data.sql', 'run.exe']);
 });
 
 test('takes the colour behind a dialog from the theme', async ({ page, lib, disk }) => {

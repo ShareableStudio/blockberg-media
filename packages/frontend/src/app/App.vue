@@ -14,7 +14,7 @@ import type { TextKey } from '../core/i18n';
 import type { Kind, MediaFile, MediaFolder, Permission, PickerRequest } from '../core/types';
 import { createActions, type Action } from './actions';
 import AppIcon from './components/AppIcon.vue';
-import ContextMenu from './components/ContextMenu.vue';
+import ContextMenu, { type Menu } from './components/ContextMenu.vue';
 import DetailsPanel from './components/DetailsPanel.vue';
 import FileGrid from './components/FileGrid.vue';
 import FolderCard from './components/FolderCard.vue';
@@ -32,18 +32,6 @@ const { library, locale, notice, t, explain } = context;
 
 const KINDS: Record<Kind, TextKey> = { image: 'typeImage', video: 'typeVideo', audio: 'typeAudio', document: 'typeDocument' };
 const SORTS: Record<SortKey, TextKey> = { newest: 'sortNewest', name: 'sortName', largest: 'sortLargest' };
-
-interface Menu {
-	key: number;
-	/** Read again and again: what is possible may be known only after the menu is open. */
-	actions: () => Action[];
-	label: string;
-	x: number;
-	y: number;
-	from: HTMLElement;
-	marked: HTMLElement | null;
-	byKey: boolean;
-}
 
 const view = ref(remembered('view') === 'list' ? 'list' : 'grid');
 const task = ref<Task | null>(null);
@@ -67,9 +55,7 @@ const folderName = computed(() => nameOf(library.folder) || t('library'));
 /** Without a title of its own the page still needs a name, for screen readers. */
 const heading = computed(() => (props.look.title === null ? 'Blockberg Media' : props.look.title || t('library')));
 const single = computed(() => (library.chosen.length === 1 ? library.chosen[0] : undefined));
-/** The file that Information was asked for, which need not be a chosen one. */
-const asked = ref('');
-const detailed = computed(() => library.files.find(({ id }) => id === asked.value) ?? single.value);
+const detailed = computed(() => library.files.find(({ id }) => id === library.asked) ?? single.value);
 const details = ref<InstanceType<typeof DetailsPanel>>();
 const canInsert = computed(() => library.chosen.length > 0 && (props.picker?.multiple === true || library.chosen.length === 1));
 /** A list of types from the page that opened the picker is a promise to it: the user can't widen it. */
@@ -94,18 +80,49 @@ watchEffect(() => {
 
 /** Every dialog is a new one: the browser says only later that the one before was closed, which must not end this one. */
 function start(next: Task): void {
+	noteFocus();
 	task.value = next;
 	opened.value++;
 }
 
 function edit(file: MediaFile): void {
+	noteFocus();
 	editing.value = file;
 	edited.value++;
+}
+
+function endTask(): void {
+	task.value = null;
+	void refocus();
+}
+
+function endEditing(): void {
+	editing.value = null;
+	void refocus();
+}
+
+let wasInDetails = false;
+function noteFocus(): void {
+	wasInDetails = (details.value?.$el as HTMLElement | undefined)?.contains(document.activeElement) ?? false;
+}
+
+/** The browser gives the focus back to where it was. After another name, that is no longer on the page. */
+async function refocus(): Promise<void> {
+	await nextTick();
+	if (document.activeElement !== document.body) {
+		return;
+	}
+	if (wasInDetails) {
+		details.value?.focus();
+	} else if (detailed.value) {
+		grid.value?.focusFile(detailed.value);
+	}
 }
 
 function open(folder: string): void {
 	window.clearTimeout(searchTimer);
 	treeIsOpen.value = false;
+	expanded.value = '';
 	void library.open(folder);
 }
 
@@ -186,42 +203,49 @@ function askForMenu(event: KeyboardEvent): void {
 }
 // On the window: right after opening, nothing in the page has the focus yet.
 onMounted(() => {
+	window.addEventListener('pointerdown', forgetMenu, true);
+	window.addEventListener('keydown', forgetMenu, true);
 	window.addEventListener('keydown', press);
 	window.addEventListener('keydown', askForMenu);
 });
 onBeforeUnmount(() => {
+	window.removeEventListener('pointerdown', forgetMenu, true);
+	window.removeEventListener('keydown', forgetMenu, true);
 	window.removeEventListener('keydown', press);
 	window.removeEventListener('keydown', askForMenu);
 });
 
-/** @param marked the item it is for, when it doesn't look chosen */
-function openMenu(event: MouseEvent, label: string, list: () => Action[], marked: HTMLElement | null = null): void {
-	const item = event.currentTarget as HTMLElement;
-	if (list().length === 0) {
-		return;
-	}
+/** Where a menu goes that was asked for with this event, which then is ours and not the browser's. */
+function placeOf(event: MouseEvent): Pick<Menu, 'x' | 'y' | 'from' | 'byKey'> & { item: HTMLElement } {
 	event.preventDefault();
 	expanded.value = '';
-	const { left, right, top, bottom } = item.getBoundingClientRect();
-	const { clientX: x, clientY: y } = event;
-	// Asked for with a key, it comes without a place on the item.
-	const byKey = x < left || x > right || y < top || y > bottom;
-	menu.value = {
-		key: ++menus,
-		actions: list,
-		label,
-		x: byKey ? left : x,
-		y: byKey ? bottom + 4 : y,
+	const item = event.currentTarget as HTMLElement;
+	const { left, bottom } = item.getBoundingClientRect();
+	// For a key Chromium says "mouse" too, but with button -1. Our own event has no pointer at all. With Ctrl it is a click on a Mac.
+	const { button, ctrlKey, pointerType } = event as PointerEvent;
+	const byKey = pointerType !== 'touch' && pointerType !== 'pen' && (button === -1 || (button === 0 && !ctrlKey && !pointerType));
+
+	return {
+		item,
+		x: byKey ? left : event.clientX,
+		y: byKey ? bottom + 4 : event.clientY,
 		from: item.querySelector<HTMLElement>(':scope > .folder-open, :scope > .node-name') ?? item,
-		marked,
 		byKey,
 	};
+}
+
+/** The entries are settled when it opens: what is chosen later must not become what Delete is about. */
+function openMenu(event: MouseEvent, label: string, actions: Action[], isMarked = false): void {
+	if (actions.length > 0) {
+		const { item, ...place } = placeOf(event);
+		menu.value = { ...place, key: ++menus, label, actions, marked: isMarked ? item : null };
+	}
 }
 
 function openFileMenu(event: MouseEvent, file: MediaFile): void {
 	const isOneOfMany = library.chosen.length > 1;
 	if (isOneOfMany && library.isChosen(file)) {
-		openMenu(event, t('chosen', { count: library.chosen.length }), () => actions.ofFiles(library.chosen));
+		openMenu(event, t('chosen', { count: library.chosen.length }), actions.ofFiles(library.chosen));
 
 		return;
 	}
@@ -232,19 +256,41 @@ function openFileMenu(event: MouseEvent, file: MediaFile): void {
 		detailsAreHidden.value ||= isNarrow();
 	}
 	const information: Action = { text: 'information', icon: 'info', run: () => void inform(file) };
-	openMenu(event, t('actions', { name: file.name }), () => [information, ...actions.ofFile(file)], isKept ? (event.currentTarget as HTMLElement) : null);
+	openMenu(event, t('actions', { name: file.name }), [information, ...actions.ofFile(file)], isKept);
 }
 
-function openFolderMenu(event: MouseEvent, folder: Pick<MediaFolder, 'id' | 'name'>, isInTree = false): void {
-	const parent = parentOf(folder.id);
-	const isKnown = !isInTree || folder.id === '' || parent === library.folder;
-	const can = ref<Permission[]>(isKnown ? library.can : []);
-	if (!isKnown) {
-		// Permissions may differ from folder to folder. Without an answer there is only Open.
-		void library.permissionsIn(parent).then((found) => (can.value = found), () => undefined);
+function folderActions(folder: Pick<MediaFolder, 'id' | 'name'>, can?: Permission[]): Action[] {
+	return [{ text: 'open', icon: 'folder', run: () => open(folder.id) }, ...actions.ofFolder(folder, can)];
+}
+
+/** Permissions may differ from folder to folder, so they are asked for first: entries that came later would move the others. */
+async function openTreeMenu(event: MouseEvent, folder: Pick<MediaFolder, 'id' | 'name'>): Promise<void> {
+	const { item, ...place } = placeOf(event);
+	const { top } = item.getBoundingClientRect();
+	const key = ++menus;
+	menu.value = null;
+	// Without an answer, or with a late one, there is only Open.
+	const none: Permission[] = [];
+	const can = await Promise.race([
+		library.permissionsIn(parentOf(folder.id)).catch(() => none),
+		new Promise<Permission[]>((resolve) => window.setTimeout(resolve, 1000, none)),
+	]);
+	// Meanwhile the user may have gone on, or the folder may have moved.
+	if (key === menus && item.isConnected && item.getBoundingClientRect().top === top) {
+		menu.value = { ...place, key, label: t('actions', { name: folder.name }), actions: folderActions(folder, can), marked: item };
 	}
-	const first: Action = { text: 'open', icon: 'folder', run: () => open(folder.id) };
-	openMenu(event, t('actions', { name: folder.name }), () => [first, ...actions.ofFolder(folder, can.value)], event.currentTarget as HTMLElement);
+}
+
+/** One that is replaced says so too, and by then the next one may be open. */
+function closeMenu(closed: Menu): void {
+	if (menu.value?.key === closed.key) {
+		menu.value = null;
+	}
+}
+
+/** Another press means that a menu which is still waited for is no longer wanted. */
+function forgetMenu(): void {
+	menus++;
 }
 
 /** On the empty space only: a heading, a button or a text that was selected has the menu of the browser. */
@@ -261,7 +307,7 @@ function openPlaceMenu(event: MouseEvent): void {
 	if (library.may('Upload')) {
 		list.push({ text: 'upload', icon: 'upload', run: () => fileField.value?.click() });
 	}
-	openMenu(event, t('actions', { name: folderName.value }), () => list);
+	openMenu(event, t('actions', { name: folderName.value }), list);
 }
 
 /** Before the button goes down: on a Mac the browser itself selects the word that is right-clicked. */
@@ -271,16 +317,16 @@ function noteSelection(): void {
 }
 
 async function inform(file: MediaFile): Promise<void> {
-	asked.value = file.id;
+	library.asked = file.id;
 	detailsAreHidden.value = false;
 	await nextTick();
 	details.value?.focus();
 }
-watch(() => library.chosen.map(({ id }) => id).join('\n'), () => (asked.value = ''));
+watch(() => library.chosen.map(({ id }) => id).join('\n'), () => (library.asked = ''));
 
 function closeDetails(file: MediaFile): void {
 	detailsAreHidden.value = true;
-	asked.value = '';
+	library.asked = '';
 	grid.value?.focusFile(file);
 }
 
@@ -350,7 +396,7 @@ function showDetails(event: MouseEvent): void {
 
 		<nav class="side" :class="{ 'is-open': treeIsOpen }" :aria-label="t('folders')">
 			<ul v-if="library.settings !== null" class="tree">
-				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" @menu="(event, folder) => openFolderMenu(event, folder, true)" />
+				<FolderNode path="" :name="t('library')" :selected="library.folder" @select="open" @menu="openTreeMenu" />
 			</ul>
 		</nav>
 		<div v-if="treeIsOpen" class="shade" @click="treeIsOpen = false" />
@@ -399,7 +445,7 @@ function showDetails(event: MouseEvent): void {
 							:expanded="expanded === item.id"
 							@update:expanded="expanded = $event ? item.id : ''"
 							@open="open(item.id)"
-							@menu="openFolderMenu($event, item)"
+							@menu="openMenu($event, t('actions', { name: item.name }), folderActions(item), true)"
 						/>
 					</div>
 				</template>
@@ -459,19 +505,8 @@ function showDetails(event: MouseEvent): void {
 		</div>
 		<div v-if="dragDepth > 0 && library.may('Upload')" class="drop">{{ t('dropHere', { name: folderName }) }}</div>
 
-		<ContextMenu
-			v-if="menu !== null"
-			:key="menu.key"
-			:actions="menu.actions()"
-			:label="menu.label"
-			:x="menu.x"
-			:y="menu.y"
-			:from="menu.from"
-			:marked="menu.marked"
-			:by-key="menu.byKey"
-			@close="menu = null"
-		/>
-		<ItemDialogs v-if="task !== null" :key="opened" :task="task" @close="task = null" />
-		<ImageEditor v-if="editing !== null" :key="edited" :file="editing" @close="editing = null" />
+		<ContextMenu v-if="menu !== null" :key="menu.key" :menu="menu" @close="closeMenu" />
+		<ItemDialogs v-if="task !== null" :key="opened" :task="task" @close="endTask" />
+		<ImageEditor v-if="editing !== null" :key="edited" :file="editing" @close="endEditing" />
 	</div>
 </template>

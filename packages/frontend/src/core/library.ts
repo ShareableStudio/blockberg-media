@@ -33,6 +33,8 @@ export class Library {
 	kind: Kind | '' = '';
 	sort: SortKey = 'newest';
 	chosen: MediaFile[] = [];
+	/** The id of the file that Information was asked for, which need not be a chosen one. */
+	asked = '';
 	loading = false;
 	failure: unknown = null;
 	/** Goes up when folders were added, renamed, moved or deleted, so the tree reads them again. */
@@ -165,7 +167,9 @@ export class Library {
 
 	async renameFile(file: MediaFile, name: string, confirmed = false): Promise<void> {
 		const renamed = (await this.api.rename(file.id, name, confirmed)) as MediaFile;
-		this.chooseChanged(renamed);
+		// Before the list is read again, so the details of the file stay open.
+		this.files = this.files.map((old) => (old.id === file.id ? renamed : old));
+		this.chooseChanged(file, renamed);
 		await this.load();
 	}
 
@@ -197,8 +201,9 @@ export class Library {
 	}
 
 	async editImage(file: MediaFile, change: ImageChange, confirmed = false): Promise<void> {
-		this.chooseChanged(await this.api.editImage(file.id, change, confirmed));
+		const edited = await this.api.editImage(file.id, change, confirmed);
 		await this.load();
+		this.chooseChanged(file, edited);
 	}
 
 	/** After an upload: shown at once, and chosen, since that is why it was uploaded. */
@@ -208,7 +213,10 @@ export class Library {
 	}
 
 	/** The file that was worked on, unless several others are chosen: that choice is not to be lost. */
-	private chooseChanged(file: MediaFile): void {
+	private chooseChanged(before: MediaFile, file: MediaFile): void {
+		if (this.asked === before.id) {
+			this.asked = file.id;
+		}
 		if (this.chosen.length < 2) {
 			this.chosen = [file];
 		}

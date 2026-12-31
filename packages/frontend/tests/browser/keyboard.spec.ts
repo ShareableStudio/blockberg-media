@@ -8,7 +8,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { expect, openLibrary, test, type Disk, type Screens } from './support';
+import { coveredOnTheWayBack, expect, LONG_NAME, openLibrary, test, type Disk, type Screens } from './support';
 import { quarters, solid } from './png';
 
 function seed(disk: Disk): void {
@@ -103,6 +103,18 @@ test('chooses with Space, adds with Space, and the Tab stop follows the focus', 
 	await page.keyboard.press('Space');
 	await expect(screens.tile('c.png')).toHaveAttribute('aria-selected', 'false');
 });
+
+for (const [what, name] of Object.entries({ 'a short name': 'cat.png', 'a very long name': LONG_NAME })) {
+	test(`does not hide the focus under the name on the way back through the details, with ${what}`, async ({ page, lib, disk }) => {
+		disk.put(name, quarters(60, 40));
+		await page.setViewportSize({ width: 1280, height: 440 });
+		const screens = await openLibrary(page, lib);
+		await screens.choose(name);
+		await expect(screens.details).toBeVisible();
+
+		expect(await coveredOnTheWayBack(screens)).toEqual([]);
+	});
+}
 
 test('opens the editor of a picture with Enter, and Escape gives the focus back to the picture', async ({ page, lib, disk }) => {
 	disk.put('pic.png', quarters(60, 40));

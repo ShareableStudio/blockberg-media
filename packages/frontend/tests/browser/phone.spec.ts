@@ -9,7 +9,7 @@
 
 import type { Locator, Page } from '@playwright/test';
 import { arrowOf, colourOf, documentedDark, own, pressesOn, weakTexts } from './look';
-import { dropFiles, expect, openLibrary, places, test, upload } from './support';
+import { coveredOnTheWayBack, detailsTakeTouches, dropFiles, expect, expectNameAndCloseAfterScrolling, LONG_NAME, openLibrary, places, test, upload } from './support';
 import { quarters, readPng, solid } from './png';
 
 /** Whether anything can be scrolled sideways: the page, or the part with the files. */
@@ -66,19 +66,37 @@ test('puts the drawer inside the screen', async ({ page, lib, disk }) => {
 	expect(box.height).toBeGreaterThanOrEqual(view.height - 2);
 });
 
-test('shows the details of a file as a sheet that stays above the footer, and can be closed', async ({ page, lib, disk }) => {
+test('shows the details of a file on the whole screen above the footer, and can be closed', async ({ page, lib, disk }) => {
 	disk.put('cat.png', quarters(60, 40));
 	const screens = await openLibrary(page, lib);
 
 	await screens.tile('cat.png').click();
 
 	await expect(screens.details).toBeVisible();
-	const sheet = (await screens.details.boundingBox()) as { x: number; y: number; width: number; height: number };
+	const panel = (await screens.details.boundingBox()) as { x: number; y: number; width: number; height: number };
 	const view = page.viewportSize() as { width: number; height: number };
-	expect(sheet.width).toBeCloseTo(view.width, 0);
-	const foot = (await page.locator('.foot').boundingBox()) as { y: number };
-	expect(sheet.y + sheet.height).toBeLessThanOrEqual(foot.y + 1);
-	expect(sheet.height).toBeLessThanOrEqual(view.height * 0.8);
+	const foot = (await page.locator('.foot').boundingBox()) as { y: number; height: number };
+	expect([panel.x, panel.y]).toEqual([0, 0]);
+	expect(panel.width).toBeCloseTo(view.width, 0);
+	expect(panel.y + panel.height).toBeCloseTo(foot.y, 0);
+	expect(foot.y + foot.height).toBeCloseTo(view.height, 0);
+	await expect(screens.details).toHaveCSS('border-radius', '0px');
+	await detailsTakeTouches(screens);
+	// Neither the head nor a file shows through anywhere.
+	expect(await screens.details.evaluate((element) => {
+		const { width, height } = element.getBoundingClientRect();
+		const others: string[] = [];
+		for (let x = 10; x < width; x += 20) {
+			for (let y = 5; y < height; y += 10) {
+				const there = document.elementFromPoint(x, y);
+				if (there === null || !element.contains(there)) {
+					others.push(`${x} ${y}: ${there?.className}`);
+				}
+			}
+		}
+
+		return others;
+	})).toEqual([]);
 	await expect(screens.details.getByRole('button', { name: 'Delete' })).toBeVisible();
 	await screens.details.getByRole('button', { name: 'Close' }).click();
 	await expect(screens.details).toHaveCount(0);
@@ -254,9 +272,10 @@ test('shows the picker over the whole screen and gives the file chosen with a ta
 	expect(frame.height).toBeCloseTo(view.height, 0);
 	const screens = page.frameLocator('dialog iframe');
 	await screens.getByRole('option', { name: 'cat.png', exact: true }).tap();
+	await expect(screens.locator('aside.details')).toBeVisible();
 	const insert = screens.getByRole('button', { name: 'Insert', exact: true });
 	await expect(insert).toBeEnabled();
-	// Nothing, such as the sheet with the details of the file, may lie over the button.
+	// Nothing, such as the panel with the details of the file, may lie over the button.
 	await expect.poll(() => insert.evaluate((button) => {
 		const box = button.getBoundingClientRect();
 
@@ -279,6 +298,59 @@ test('does not open the details when the tick box of a file is touched', async (
 	await screens.tile('dog.png').tap();
 	await expect(screens.details).toBeVisible();
 });
+
+for (const view of ['Grid', 'List']) {
+	test(`ticks a file with a touch 14 pixels off its tick box, and opens the details with one on the picture: ${view}`, async ({ page, lib, disk }) => {
+		const beside = { 'left.png': [-14, 0], 'right.png': [14, 0], 'above.png': [0, -14], 'below.png': [0, 14] } as const;
+		for (const name of Object.keys(beside)) {
+			disk.put(name, quarters(60, 40));
+		}
+		const screens = await openLibrary(page, lib);
+		await page.getByRole('button', { name: view, exact: true }).tap();
+
+		for (const [name, [right, down]] of Object.entries(beside)) {
+			const tile = screens.tile(name);
+			await tile.scrollIntoViewIfNeeded();
+			const box = (await tile.locator('.tile-box').boundingBox()) as { x: number; y: number; width: number; height: number };
+			await page.touchscreen.tap(box.x + box.width / 2 + right, box.y + box.height / 2 + down);
+
+			await expect(tile, name).toHaveAttribute('aria-selected', 'true');
+			await expect(page.locator('.foot'), name).toContainText('1 chosen');
+			await expect(screens.details, name).toHaveCount(0);
+			await page.getByRole('button', { name: 'Clear', exact: true }).tap();
+			await expect(tile, name).toHaveAttribute('aria-selected', 'false');
+		}
+
+		await screens.tile('left.png').locator('.preview').tap();
+		await expect(screens.details).toBeVisible();
+	});
+}
+
+for (const [what, name] of Object.entries({ 'a short name': 'cat.png', 'a very long name': LONG_NAME })) {
+	test(`keeps the name and the button to close on top of the scrolled details, with ${what}`, async ({ page, lib, disk }) => {
+		await page.setViewportSize({ width: 412, height: 480 });
+		disk.put(name, quarters(60, 40));
+		const screens = await openLibrary(page, lib);
+		await screens.tile(name).tap();
+
+		await expectNameAndCloseAfterScrolling(screens);
+
+		const head = (await screens.details.locator('.details-head').boundingBox()) as { height: number };
+		expect(head.height, 'The name leaves room for the rest').toBeLessThan(120);
+		await screens.details.getByRole('button', { name: 'Close', exact: true }).tap();
+		await expect(screens.details).toHaveCount(0);
+	});
+
+	test(`does not hide the focus under the name on the way back through the details, with ${what}`, async ({ page, lib, disk }) => {
+		await page.setViewportSize({ width: 412, height: 400 });
+		disk.put(name, quarters(60, 40));
+		const screens = await openLibrary(page, lib);
+		await screens.tile(name).tap();
+		await expect(screens.details).toBeVisible();
+
+		expect(await coveredOnTheWayBack(screens)).toEqual([]);
+	});
+}
 
 /** What a phone sends for a finger that is held on an item. */
 async function holdFinger(item: Locator): Promise<void> {
@@ -329,21 +401,22 @@ test('keeps no place for the details, which lie over the files', async ({ page, 
 	await expect(page.getByText('Choose one file to see its details')).toBeHidden();
 });
 
-test('leaves every file and folder in its place under the details, which are more than a strip', async ({ page, lib, disk }) => {
+test('leaves the head, the footer, and every file and folder in their place under the details', async ({ page, lib, disk }) => {
 	disk.folderOf('docs').folderOf('photos');
 	for (const name of ['a.png', 'b.png', 'c.png', 'd.png']) {
 		disk.put(name, quarters(60, 40));
 	}
 	const screens = await openLibrary(page, lib);
+	const parts = async (): Promise<unknown[]> => Promise.all(['.head', '.main', '.foot'].map((part) => page.locator(part).boundingBox()));
 	const before = await places(page);
 	expect(before).toHaveLength(6);
+	const partsBefore = await parts();
+	expect(partsBefore).not.toContain(null);
 
 	await screens.choose('a.png');
 
 	await expect(screens.details).toBeVisible();
-	const view = page.viewportSize() as { width: number; height: number };
-	// It grows until its picture is there.
-	await expect.poll(async () => (await screens.details.boundingBox())?.height).toBeGreaterThan(view.height * 0.4);
+	expect(await parts()).toEqual(partsBefore);
 	expect(await places(page)).toEqual(before);
 });
 
@@ -363,20 +436,18 @@ test('gives a tap on the arrow of a field to the field', async ({ page, lib, dis
 	await expect.poll(() => screens.names()).toEqual(['a.png', 'b.png']);
 });
 
-test('gives the sheet with the details an edge in a dark theme, and none without a theme', async ({ page, lib, disk }) => {
+test('gives the details no shadow, and the line under the name the colour of the theme', async ({ page, lib, disk }) => {
 	disk.put('cat.png', quarters(60, 40));
-	/** The colour of the first shadow, which is the edge. */
-	const edge = (sheet: Locator): Promise<string> => sheet.evaluate((element) => getComputedStyle(element).boxShadow.replace(/ 0px 0px 0px 1px,.*$/, ''));
-
 	const plain = await openLibrary(page, lib);
 	await plain.tile('cat.png').click();
-	expect(await edge(plain.details)).toBe('rgba(0, 0, 0, 0)');
-	await expect(plain.details).toHaveCSS('box-shadow', /, rgba\(0, 0, 0, 0\.3\) 0px -20px 60px 0px$/);
+	await expect(plain.details).toHaveCSS('box-shadow', 'none');
 
 	const dark = await openLibrary(page, lib, { styles: own(disk, lib, 'theme.css', documentedDark()) });
 	await dark.tile('cat.png').click();
 	await expect(dark.details).toHaveCSS('background-color', 'rgb(23, 25, 29)');
-	expect(await edge(dark.details), 'The line of the dark example').toBe('rgb(53, 55, 59)');
+	await expect(dark.details).toHaveCSS('box-shadow', 'none');
+	await expect(dark.details.locator('.details-head')).toHaveCSS('background-color', 'rgb(23, 25, 29)');
+	expect(await colourOf(dark.details.locator('.details-head'), 'border-bottom-color'), 'The line of the dark example').toEqual([53, 55, 59, 1]);
 	expect(await colourOf(page.locator('.foot'), 'border-top-color')).toEqual([53, 55, 59, 1]);
 	await expect.poll(() => weakTexts(dark.details)).toEqual([]);
 });

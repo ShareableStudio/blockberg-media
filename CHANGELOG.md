@@ -26,6 +26,7 @@ Not released yet.
   **For clients of the HTTP API:** `delete` then answers 409 `needs_confirmation`; send it again with `confirmed: true`
 - The picture editor shows an error itself, where it was hidden behind the editor before
 - The screens can take [the look of your app](docs/theming.md): CSS variables with the prefix `--blockberg-`, dark
+- The screens can take [the look of your app](docs/theming.md): CSS variables with the prefix `--blockberg-media-`, dark
   themes included, in stylesheets given with `styles`. The frame of the picker reads them too
 - `title`, `logo` and `locale` set the heading, a picture before it, and a fixed language
 - The Content Security Policy of the screens allows fonts from your own site

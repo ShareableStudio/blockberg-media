@@ -3,6 +3,15 @@
 Every editor has a place to connect a file manager, and `BlockbergMedia.open()` is all it needs. Load the picker
 first: `<script src="media.php?r=picker.js"></script>`.
 
+## Blockberg
+
+[Blockberg](https://github.com/ShareableStudio/blockberg) needs only the address, and loads the picker itself:
+
+```php
+// The settings of blockberg/laravel, blockberg/symfony or blockberg/yii3
+'editor' => ['mediaLibrary' => '/blockberg-media'],
+```
+
 ## TinyMCE
 
 ```js

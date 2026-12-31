@@ -65,6 +65,9 @@ site, check a role, or give each user a folder.
 The permissions are `View`, `Upload`, `CreateFolder`, `Rename`, `Move`, `Copy`, `Delete`, `EditImage` and
 `EditDetails`. Instead of a function you can give an object that implements `Access`.
 
+When you use `run()`, the session is closed once the first permission was given, so many thumbnails load at the same
+time. `access` can still read `$_SESSION`; write to it before `run()`.
+
 ## A folder for each user
 
 `Config` is made for each request, so the folder can depend on who is signed in:

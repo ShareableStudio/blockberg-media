@@ -57,6 +57,7 @@ final class MediaLibrary implements RequestHandlerInterface
     private readonly bool $slugNames;
     private readonly Assets $assets;
     private readonly AppPage $page;
+    private bool $releasesSession = false;
 
     public function __construct(Config $config)
     {
@@ -64,7 +65,11 @@ final class MediaLibrary implements RequestHandlerInterface
         $this->slugNames = $config->slugNames;
         $this->assets = new Assets(dirname(__DIR__) . '/dist');
         $this->page = new AppPage($this->assets, $config->url);
-        $this->runner = new ActionRunner($config->access, static fn (): Services => self::services($config));
+        $this->runner = new ActionRunner($config->access, function () use ($config): Services {
+            $this->releaseSession();
+
+            return self::services($config);
+        });
     }
 
     /** The token every POST has to send, in the header `X-CSRF-Token` or the field `_token`. */
@@ -116,7 +121,10 @@ final class MediaLibrary implements RequestHandlerInterface
     {
         try {
             $factory = new Psr17Factory();
-            $response = $this->handle((new ServerRequestCreator($factory, $factory, $factory, $factory))->fromGlobals());
+            $request = (new ServerRequestCreator($factory, $factory, $factory, $factory))->fromGlobals();
+            // The settings and the page still need the session, for the token.
+            $this->releasesSession = !in_array($request->getQueryParams()['r'] ?? '', ['config', 'app'], true);
+            $response = $this->handle($request);
         } catch (\Throwable $error) {
             error_log('Blockberg Media: ' . $error);
             $response = Responder::json(['error' => 'Something went wrong. The error log of the server says what.', 'code' => 'server'], 500);
@@ -136,6 +144,18 @@ final class MediaLibrary implements RequestHandlerInterface
         while (!$body->eof()) {
             echo $body->read(self::CHUNK_BYTES);
             flush();
+        }
+    }
+
+    /**
+     * PHP lets one request at a time use a session. Without this, the thumbnails of a folder are made one after the
+     * other, and a click waits for all of them. Called when the token and the permission were checked; the values in
+     * `$_SESSION` stay readable. In a framework the session is not ours to close.
+     */
+    private function releaseSession(): void
+    {
+        if ($this->releasesSession && session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
         }
     }
 

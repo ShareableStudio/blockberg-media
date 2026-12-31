@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 
 // Makes the contents of the read-only repositories, one folder each, in runtime/release:
 //   node tools/release/build.mjs v1.0.0-alpha.1
-// push.sh sends them. Build the screens or the editor first. See .claude/reference/tooling.md, "Releasing".
+// push.sh sends them. Build the screens first. See .claude/reference/releasing.md.
 
 const MONOREPO = 'blockberg-media';
 const PACKAGES = [

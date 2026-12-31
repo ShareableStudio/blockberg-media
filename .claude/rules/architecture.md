@@ -29,6 +29,7 @@ Always loaded. If a change seems to need an exception, stop and ask.
 
 ## Contracts
 
-`Access`, `Permission`, `Storage`, `DataStorage`, `DetailsStore`, the interfaces of `Floe\`, `Csrf`, `ImageDriver`, the events, `Config`, the HTTP API and
-the picker's options are what others build on. They don't change within a major version: ask before changing one.
+`Access`, `Permission`, `Storage`, `DataStorage`, `DetailsStore`, `Csrf`, `ImageDriver`, the events, everything in
+`Floe\`, `Config`, the HTTP API and the picker's options are what others build on. They don't change within a major
+version: ask before changing one.
 Everything else is marked `@internal`.

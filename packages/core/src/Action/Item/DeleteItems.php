@@ -49,7 +49,7 @@ final class DeleteItems implements Action
         foreach ($items as $item) {
             $services->storage->delete($item->path);
             $services->details->delete($item->path);
-            $services->thumbnails->forget($item->path);
+            $services->forget($item->path, $item->isFolder);
             $services->dispatch(new ItemDeleted($item->path, $item->isFolder));
             $deleted[] = $item->path->value;
         }

@@ -20,8 +20,12 @@ use Blockberg\Media\Exception\ConfigException;
 use Blockberg\Media\Library\ActionRunner;
 use Blockberg\Media\Library\Services;
 use Blockberg\Media\MediaLibrary;
+use Blockberg\Media\Storage\StoragePath;
+use Blockberg\Media\Tests\Support\ArrayCsrf;
+use Blockberg\Media\Tests\Support\FilesAndDataFloe;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\Requests;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** A refused request touches no file: the storage is made only for the first action that is allowed. */
 final class LazyServicesTest extends MediaTestCase
@@ -136,5 +140,46 @@ final class LazyServicesTest extends MediaTestCase
         self::assertStringNotContainsString($this->base, $output);
         self::assertStringNotContainsString('blocker', $output);
         self::assertStringContainsString('blocker', (string) file_get_contents($log), 'The log says what was wrong.');
+    }
+
+    public static function routes(): iterable
+    {
+        foreach (['config', 'items', 'folders', 'thumbnail', 'download', 'upload', 'folder/create', 'rename', 'move', 'copy', 'delete', 'details', 'image/edit'] as $route) {
+            yield $route => [$route];
+        }
+    }
+
+    #[DataProvider('routes')]
+    public function testAGuestNeverMakesAFloeOpenItsStorage(string $route): void
+    {
+        $floe = new FilesAndDataFloe();
+        $library = new MediaLibrary($this->config(['folder' => '', 'floes' => [$floe], 'access' => static fn (): bool => false]));
+
+        $this->assertError($library->handle(Requests::valid($route)), 403, 'access_denied');
+
+        self::assertSame(0, $floe->asked);
+        self::assertSame([[], [], []], [$floe->files->opened, $floe->data->reads, $floe->data->writes]);
+    }
+
+    public function testAForgedRequestNeverMakesAFloeOpenItsStorage(): void
+    {
+        $floe = new FilesAndDataFloe();
+        $library = new MediaLibrary($this->config(['folder' => '', 'floes' => [$floe]]));
+
+        $this->assertError($library->handle(Requests::valid('upload', 'not-' . ArrayCsrf::TOKEN)), 403, 'csrf');
+
+        self::assertSame(0, $floe->asked);
+        self::assertSame([], $floe->files->list(StoragePath::root()));
+    }
+
+    public function testAFloeIsAskedForItsStorageOnceForManyRequests(): void
+    {
+        $floe = new FilesAndDataFloe();
+        $library = new MediaLibrary($this->config(['folder' => '', 'floes' => [$floe]]));
+
+        $library->handle(Requests::get('items', ['folder' => '']));
+        $library->handle(Requests::get('items', ['folder' => '']));
+
+        self::assertSame(2, $floe->asked, 'Once for the files and once for the data.');
     }
 }

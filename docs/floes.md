@@ -159,7 +159,8 @@ final class AskBeforeDeletingUsedFiles implements BeforeDelete
   `images/cat.jpg`
 - All texts are plain text, not HTML, and are shown as they are: write them in the language of your users
 - A line is a text or a `Line` with a link, which opens in a new tab. The address starts with `https://`, `http://` or a
-  single `/`; anything else throws a `FloeException`
+  single `/`, and has no spaces, control characters or `\`; anything else throws a `FloeException`. Use `rawurlencode()`
+  for each part that comes from your data: `'/pages/' . rawurlencode($page->slug)`
 - The third value of `ask()` is the text of the button to go on. Without it, or with more than one question, the library
   uses its own
 - With several floes all are asked. The first refusal wins; otherwise the user sees all questions together
@@ -168,9 +169,14 @@ final class AskBeforeDeletingUsedFiles implements BeforeDelete
 - An upload can only be refused. `Answer::ask()` from `beforeUpload()` throws a `FloeException`. `$file` has the name
   the file will have, and `$size` is what will be stored
 - When a floe throws, nothing was changed, and the error goes to the log like any other
+- To protect files that are used, implement `BeforeDelete`, `BeforeRename`, `BeforeMove` and `BeforeEdit` together: a
+  new name or folder changes the address too, and an edit changes the picture at the same address
+- Copying and "Save as a copy" ask no floe. So `BeforeUpload` alone is no quota and no lock for a folder: use
+  [`access`](configuration.md) for that
 
-The library asks one question itself: before a folder is deleted that has files of types it doesn't show. Hidden files,
-those with a name that starts with a dot, are not counted; they are deleted with the folder.
+The library asks one question itself: before a folder is deleted that has files of types it doesn't show. Files
+with a name the library can't use are not counted, but they are deleted with the folder: hidden files, which start with a
+dot, and names such as `a: b.psd`, with a space or a dot at the end, or reserved on Windows, such as `con.txt`.
 
 ### Afterwards
 

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Blockberg\Media\Symfony\Tests\Support;
 
 use Blockberg\Media\Config;
+use Blockberg\Media\Floe\ResizeImages;
 use Blockberg\Media\Symfony\BlockbergMediaBundle;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -31,7 +32,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  * A small application: FrameworkBundle, SecurityBundle with two in-memory users and a firewall, a voter, and the
  * bundle. Its settings come from `$settings`, so each test builds the application it needs.
  *
- * @phpstan-type Settings array{folder: string, url: string, access: ?string, options: array<string, mixed>, deniedPermissions: list<string>, deniedFolders: list<string>, listen: bool, userFolders: bool, protect: bool, prefix: string, floes: list<array{string, ?int, bool}>}
+ * @phpstan-type Settings array{folder: string, url: string, access: ?string, options: array<string, mixed>, deniedPermissions: list<string>, deniedFolders: list<string>, listen: bool, userFolders: bool, protect: bool, prefix: string, floes: list<array{string, ?int, bool}>, resize: ?array{int, int}}
  */
 final class TestKernel extends Kernel
 {
@@ -117,6 +118,11 @@ final class TestKernel extends Kernel
             if ($priority !== null) {
                 $floe->tag('blockberg_media.floe', ['priority' => $priority]);
             }
+        }
+
+        // As docs/floes.md says for a floe of the library that needs values.
+        if ($settings['resize'] !== null) {
+            $services->set(ResizeImages::class)->args($settings['resize'])->autoconfigure();
         }
 
         if ($settings['userFolders']) {

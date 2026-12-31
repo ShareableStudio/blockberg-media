@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Yii3\Tests;
 
+use Blockberg\Media\Floe\ResizeImages;
 use Blockberg\Media\Floe\SlugNames;
 use Blockberg\Media\Yii3\Tests\Support\Pictures;
 use Blockberg\Media\Yii3\Tests\Support\Prefix;
@@ -93,5 +94,20 @@ final class FloesTest extends TestCase
         $this->expectExceptionMessage('floe');
 
         $app->get('config');
+    }
+
+    public function testResizeImagesGetsItsSizeFromTheDefinitionsOfTheApplication(): void
+    {
+        $app = $this->app(
+            ['permission' => 'media', 'options' => ['floes' => [ResizeImages::class]]],
+            [ResizeImages::class => ['__construct()' => [40, 30]]],
+        );
+        $app->signIn();
+
+        $upload = $app->upload('cat.png', Pictures::png(800, 400), ['folder' => ''], $app->token());
+
+        self::assertSame(200, $upload->getStatusCode(), (string) $upload->getBody());
+        self::assertSame([40, 20], [YiiApp::json($upload)['width'], YiiApp::json($upload)['height']]);
+        self::assertSame([40, 20], array_slice((array) getimagesize($app->media() . '/cat.png'), 0, 2));
     }
 }

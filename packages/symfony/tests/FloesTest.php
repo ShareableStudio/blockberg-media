@@ -84,4 +84,16 @@ final class FloesTest extends TestCase
     {
         self::assertSame('cat-p-n-m.png', $this->uploadNamed([['-n', null, true], ['-m', -1, true], ['-p', 1, true]]));
     }
+
+    public function testResizeImagesGetsItsSizeFromTheServicesOfTheApplication(): void
+    {
+        $client = $this->client(['resize' => [40, 30]]);
+        $this->login($client);
+
+        $this->sendUpload($client, 'cat.png', Pictures::png(800, 400), ['folder' => ''], $this->token($client));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([40, 20], [$this->json($client)['width'], $this->json($client)['height']]);
+        self::assertSame([40, 20], array_slice((array) getimagesize($this->media() . '/cat.png'), 0, 2));
+    }
 }

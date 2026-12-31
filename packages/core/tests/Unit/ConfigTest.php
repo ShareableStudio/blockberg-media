@@ -36,6 +36,7 @@ final class ConfigTest extends TestCase
 
         self::assertInstanceOf(DenyAll::class, $config->access);
         self::assertNull($config->extensions);
+        self::assertSame([], $config->moreTypes);
         self::assertFalse($config->allowSvg);
         self::assertFalse($config->allowUrl);
         self::assertFalse($config->slugNames);

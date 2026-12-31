@@ -269,6 +269,96 @@ abstract class ImageDriverCases extends MediaTestCase
         self::assertSame([4, 8], Images::size($webp));
     }
 
+    public static function gifColors(): iterable
+    {
+        yield 'green' => [Images::GREEN];
+        yield 'black, the colour GD gives to clear pixels' => [[0, 0, 0]];
+        yield 'white' => [[255, 255, 255]];
+    }
+
+    #[DataProvider('gifColors')]
+    public function testKeepsTransparencyInAGif(array $color): void
+    {
+        $result = $this->edit(Images::halfTransparentGif(20, 10, $color), 'image/gif', new ImageEdit(flipHorizontal: true), 'image/gif');
+
+        self::assertSame([20, 10], Images::size($result));
+        $this->assertClear($result, 15, 5);
+        $this->assertOpaque($color, $result, 4, 5);
+    }
+
+    public static function gifEdits(): iterable
+    {
+        // The left half of 80 x 40 is clear. Then: the size, a point that was clear, a point that was not.
+        yield 'made smaller' => [new ImageEdit(maxWidth: 40), [40, 20], [5, 10], [35, 10]];
+        yield 'turned by 90' => [new ImageEdit(rotate: 90), [40, 80], [20, 10], [20, 70]];
+        yield 'turned by 180' => [new ImageEdit(rotate: 180), [80, 40], [70, 20], [10, 20]];
+        yield 'cropped' => [new ImageEdit(crop: new Box(30, 10, 20, 20)), [20, 20], [3, 10], [16, 10]];
+        yield 'cropped, turned and made smaller' => [new ImageEdit(rotate: 90, crop: new Box(10, 30, 20, 20), maxWidth: 10), [10, 10], [5, 1], [5, 8]];
+    }
+
+    /**
+     * @param array{int, int} $size
+     * @param array{int, int} $clear
+     * @param array{int, int} $opaque
+     */
+    #[DataProvider('gifEdits')]
+    public function testEditsATransparentGif(ImageEdit $edit, array $size, array $clear, array $opaque): void
+    {
+        $result = $this->edit(Images::halfTransparentGif(80, 40), 'image/gif', $edit, 'image/gif');
+
+        self::assertSame($size, Images::size($result));
+        $this->assertClear($result, ...$clear);
+        $this->assertOpaque(Images::GREEN, $result, ...$opaque);
+    }
+
+    /**
+     * @param array{int, int} $size
+     * @param array{int, int} $clear
+     * @param array{int, int} $opaque
+     */
+    #[DataProvider('gifEdits')]
+    public function testAnOpaqueGifStaysOpaque(ImageEdit $edit, array $size, array $clear, array $opaque): void
+    {
+        $result = $this->edit(Images::gif(80, 40), 'image/gif', $edit, 'image/gif');
+
+        self::assertSame($size, Images::size($result));
+        $this->assertOpaque(Images::BLUE, $result, ...$clear);
+        $this->assertOpaque(Images::BLUE, $result, ...$opaque);
+    }
+
+    /** A pixel of a GIF is clear or not: what is more than half transparent is clear, the rest is not. */
+    public function testHalfTransparentEdgesOfAGifAreClearOrOpaque(): void
+    {
+        $image = imagecreatetruecolor(40, 10);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        foreach ([127, 100, 30, 0] as $index => $alpha) {
+            imagefilledrectangle($image, $index * 10, 0, $index * 10 + 9, 9, (int) imagecolorallocatealpha($image, 0, 255, 0, $alpha));
+        }
+        ob_start();
+        imagepng($image);
+        $source = (string) ob_get_clean();
+
+        $result = $this->edit($source, 'image/png', new ImageEdit(flipVertical: true), 'image/gif');
+
+        $this->assertClear($result, 5, 5);
+        $this->assertClear($result, 15, 5);
+        self::assertSame(0, Images::pixel($result, 25, 5)[3], 'What is mostly opaque is clear now.');
+        $this->assertOpaque(Images::GREEN, $result, 35, 5);
+    }
+
+    private function assertClear(string $image, int $x, int $y): void
+    {
+        self::assertSame(127, Images::pixel($image, $x, $y)[3], 'The clear part has a colour now.');
+    }
+
+    private function assertOpaque(array $color, string $image, int $x, int $y): void
+    {
+        [$red, $green, $blue, $alpha] = Images::pixel($image, $x, $y);
+        self::assertSame(0, $alpha, 'The opaque part is clear now.');
+        self::assertEqualsWithDelta($color, [$red, $green, $blue], 8);
+    }
+
     public function testRemovesTheLocationFromAnEditedJpeg(): void
     {
         $source = Jpeg::withSegments(Images::jpeg(16, 16), Jpeg::exif(1, true), Jpeg::comment('SECRET-COMMENT'));

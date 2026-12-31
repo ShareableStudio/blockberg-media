@@ -47,6 +47,48 @@ final class Images
         return self::encode(self::flat($width, $height, self::BLUE), 'avif');
     }
 
+    /** Written by hand, 24 bits for a pixel. A negative height means that the first row is the upper one. */
+    public static function bmp(int $width = 4, int $height = 4): string
+    {
+        $pixels = str_repeat(str_pad(str_repeat("\x00\x00\xFF", $width), intdiv($width * 3 + 3, 4) * 4, "\0"), abs($height));
+
+        return self::bmpHeader($width, $height, strlen($pixels)) . $pixels;
+    }
+
+    /**
+     * The same picture in a file of many more bytes: with something behind its end, which nobody reads. A smaller picture
+     * then has fewer bytes for sure.
+     */
+    public static function heavy(string $image, int $bytes = 5000): string
+    {
+        return $image . str_repeat("\0", $bytes);
+    }
+
+    /** Black and white dots in no order, in a PNG with one bit for a pixel. Made smaller it is grey, with more bytes. */
+    public static function dots(int $width, int $height): string
+    {
+        $image = imagecreate($width, $height);
+        $colors = [(int) imagecolorallocate($image, 0, 0, 0), (int) imagecolorallocate($image, 255, 255, 255)];
+        for ($x = 0; $x < $width; $x++) {
+            for ($y = 0; $y < $height; $y++) {
+                imagesetpixel($image, $x, $y, $colors[crc32($x . '/' . $y) >> 7 & 1]);
+            }
+        }
+
+        return self::encode($image, 'png');
+    }
+
+    /** A GIF whose left half is transparent and whose right half has the colour. */
+    public static function halfTransparentGif(int $width, int $height, array $color = self::GREEN): string
+    {
+        $image = imagecreate($width, $height);
+        $clear = (int) imagecolorallocate($image, 255, 0, 255);
+        imagecolortransparent($image, $clear);
+        imagefilledrectangle($image, intdiv($width, 2), 0, $width - 1, $height - 1, (int) imagecolorallocate($image, ...$color));
+
+        return self::encode($image, 'gif');
+    }
+
     /** Four flat quarters: red top left, green top right, blue bottom left, yellow bottom right. */
     public static function quarters(int $width, int $height, string $format = 'png'): string
     {
@@ -87,6 +129,7 @@ final class Images
             'png' => "\x89PNG\r\n\x1a\n" . self::chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 2, 0, 0, 0)) . self::chunk('IEND', ''),
             'gif' => 'GIF89a' . pack('vv', $width, $height) . "\x00\x00\x00;",
             'jpeg' => "\xFF\xD8\xFF\xC0" . pack('nCnnC', 17, 8, $height, $width, 3) . "\x01\x22\x00\x02\x11\x01\x03\x11\x01" . "\xFF\xD9",
+            'bmp' => self::bmpHeader($width, $height, 4) . "\0\0\0\0",
             default => throw new \InvalidArgumentException($format),
         };
     }
@@ -164,6 +207,11 @@ final class Images
         };
 
         return (string) ob_get_clean();
+    }
+
+    private static function bmpHeader(int $width, int $height, int $bytes): string
+    {
+        return 'BM' . pack('VvvV', 54 + $bytes, 0, 0, 54) . pack('VVVvvV6', 40, $width, $height, 1, 24, 0, $bytes, 2835, 2835, 0, 0);
     }
 
     private static function chunk(string $type, string $data): string

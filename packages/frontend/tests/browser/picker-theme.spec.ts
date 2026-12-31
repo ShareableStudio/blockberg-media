@@ -9,7 +9,7 @@
 import type { FrameLocator, Page } from '@playwright/test';
 import { own } from './look';
 import { solid } from './png';
-import { expect, test, type Messages } from './support';
+import { expect, openInPopup, test, type Messages } from './support';
 
 const THEME = `:root {
 	--blockberg-media-backdrop: rgb(20 30 60 / 70%); --blockberg-media-paper: #17191d; --blockberg-media-text: #ececec;
@@ -126,4 +126,36 @@ test('shows the screens in the theme of the library', async ({ page, lib, disk }
 	await expect(frame.getByRole('heading', { level: 1 })).toHaveText('Ours');
 	await expect(page.locator('dialog iframe')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 	await expect(page.locator('dialog > button')).toHaveCount(0);
+});
+
+test.describe('in a pop-up of the page', () => {
+	/** The frame as the browser computed it, on a page with these rules. */
+	async function frameOn(page: Page, lib: string, css: string): Promise<Record<string, string>> {
+		await page.goto(`/page.html?lib=${lib}`);
+		await page.waitForFunction(() => 'BlockbergMedia' in window);
+		await page.addStyleTag({ content: css });
+		const { frame, screens } = await openInPopup(page);
+		await expect(screens.locator('.media')).toBeVisible();
+
+		return frame.evaluate((element) => {
+			const style = getComputedStyle(element);
+
+			return Object.fromEntries([...style].filter((name) => !name.startsWith('--')).map((name) => [name, style.getPropertyValue(name)]));
+		});
+	}
+
+	test('takes the paper of the theme, and has no round corners of its own', async ({ page, lib }) => {
+		expect(await frameOn(page, lib, THEME)).toMatchObject({ 'background-color': 'rgb(23, 25, 29)', 'border-top-left-radius': '0px' });
+	});
+
+	test('is not changed by the rules of a rude page', async ({ page, lib }) => {
+		// The size of the pop-up is the page's own; only the frame in it is ours.
+		const size = '#popup { width: 700px !important; max-width: none !important; } #popup .body { margin: 0; padding: 0; }';
+		const expected = await frameOn(page, lib, size);
+		expect(Object.keys(expected).length).toBeGreaterThan(100);
+
+		const rude = await frameOn(page, lib, RUDE.replaceAll('html body dialog', 'html body') + size);
+
+		expect(rude).toEqual(expected);
+	});
 });

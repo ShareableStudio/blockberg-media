@@ -8,7 +8,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { dropFiles, expect, openLibrary, test, upload } from './support';
+import { dropFiles, expect, openLibrary, places, test, upload } from './support';
 import { quarters, solid } from './png';
 
 /** Whether anything can be scrolled sideways: the page, or the part with the files. */
@@ -202,4 +202,30 @@ test('does not open the details when the tick box of a file is touched', async (
 	await expect(screens.details).toHaveCount(0);
 	await screens.tile('dog.png').tap();
 	await expect(screens.details).toBeVisible();
+});
+
+test('keeps no place for the details, which lie over the files', async ({ page, lib, disk }) => {
+	disk.put('cat.png', quarters(60, 40));
+	const screens = await openLibrary(page, lib);
+
+	await expect(screens.tile('cat.png')).toBeVisible();
+	await expect(page.getByText('Choose one file to see its details')).toBeHidden();
+});
+
+test('leaves every file and folder in its place under the details, which are more than a strip', async ({ page, lib, disk }) => {
+	disk.folderOf('docs').folderOf('photos');
+	for (const name of ['a.png', 'b.png', 'c.png', 'd.png']) {
+		disk.put(name, quarters(60, 40));
+	}
+	const screens = await openLibrary(page, lib);
+	const before = await places(page);
+	expect(before).toHaveLength(6);
+
+	await screens.choose('a.png');
+
+	await expect(screens.details).toBeVisible();
+	const view = page.viewportSize() as { width: number; height: number };
+	// It grows until its picture is there.
+	await expect.poll(async () => (await screens.details.boundingBox())?.height).toBeGreaterThan(view.height * 0.4);
+	expect(await places(page)).toEqual(before);
 });

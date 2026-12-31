@@ -51,6 +51,7 @@
   "clear": "Clear",
   "chosen": "{count} chosen",
   "nothingChosen": "Nothing chosen",
+  "detailsHint": "Choose one file to see its details",
   "insert": "Insert",
   "insertMany": "Insert {count}",
   "loadMore": "Show more",

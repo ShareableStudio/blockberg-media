@@ -264,6 +264,7 @@ function showDetails(event: MouseEvent): void {
 			@move="task = { type: 'move', paths: [single.id] }"
 			@delete="askToDelete"
 		/>
+		<p v-else-if="!detailsAreHidden" class="details-place">{{ t('detailsHint') }}</p>
 
 		<footer class="foot">
 			<span>{{ library.chosen.length > 0 ? t('chosen', { count: library.chosen.length }) : t('nothingChosen') }}</span>

@@ -51,6 +51,7 @@
   "clear": "Bỏ chọn",
   "chosen": "Đã chọn {count}",
   "nothingChosen": "Chưa chọn tệp nào",
+  "detailsHint": "Chọn một tệp để xem chi tiết",
   "insert": "Chèn",
   "insertMany": "Chèn {count} tệp",
   "loadMore": "Xem thêm",

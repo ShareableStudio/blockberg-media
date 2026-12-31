@@ -12,7 +12,9 @@ import { heard, say, type FromPicker } from '../core/channel';
 import type { PickerRequest } from '../core/types';
 import App from './App.vue';
 import './app.css';
+import { lookOf } from './look';
 
+const look = lookOf(document.querySelector<HTMLElement>('#app')?.dataset ?? {});
 const address = new URL(window.location.href);
 const inPicker = address.searchParams.has('picker') && window.parent !== window;
 
@@ -22,7 +24,7 @@ function start(request: PickerRequest | null): void {
 		address.searchParams.delete(name);
 	}
 	address.hash = '';
-	createApp(App, { address: address.href, folder, picker: request }).mount('#app');
+	createApp(App, { address: address.href, folder, picker: request, look }).mount('#app');
 }
 
 if (inPicker) {

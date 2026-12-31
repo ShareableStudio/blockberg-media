@@ -34,7 +34,8 @@ A free file manager and media library for any PHP app. Works with any editor, or
 - You decide who may do what, for each action and each folder
 - [Blockberg Floes](#blockberg-floes), our plugins: add your own rules without changing the library
 - [Your own look](docs/theming.md), dark too: colours, font, title and logo, with a few CSS variables
-- Events, an HTTP API, and your own storage when files don't live on the server
+- Files on the server, on [Amazon S3 or Cloudflare R2](docs/s3.md), or in your own storage
+- Events, an HTTP API, and hooks that ask or refuse before something is changed
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
 
 **Safe by default**
@@ -82,15 +83,20 @@ use Blockberg\Media\{Config, MediaLibrary};
 
 ## Blockberg Floes
 
-A floe is a plugin of Blockberg: a piece of ice next to the big one. `SlugNames` comes with the library and turns
-`Ảnh Đẹp.JPG` into `anh-dep.jpg`:
+A floe is a plugin of Blockberg: a piece of ice next to the big one.
+
+| Floe | What it does | Where |
+|---|---|---|
+| `SlugNames` | Turns `Ảnh Đẹp.JPG` into `anh-dep.jpg` | In the library |
+| `ResizeImages` | Makes large pictures smaller on upload | In the library |
+| `S3Files` | Keeps the files on [Amazon S3 or Cloudflare R2](docs/s3.md) | `composer require blockberg/media-s3` |
 
 ```php
-use Blockberg\Media\Floe\SlugNames;
+use Blockberg\Media\Floe\{ResizeImages, SlugNames};
 
 new Config(
     // ...
-    floes: [new SlugNames()],
+    floes: [new SlugNames(), new ResizeImages()],
 );
 ```
 
@@ -100,6 +106,7 @@ new Config(
 - [The picker](docs/picker.md) and [text editors](docs/editors.md)
 - [Laravel, Symfony and Yii3](docs/frameworks.md)
 - [Configuration](docs/configuration.md)
+- [Amazon S3 and Cloudflare R2](docs/s3.md)
 - [Theming](docs/theming.md): your colours, font, title and logo
 - [Blockberg Floes](docs/floes.md): use one, or write your own
 - [HTTP API](docs/http-api.md)

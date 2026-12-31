@@ -176,7 +176,13 @@ function showIn(place: HTMLElement, address: string, options: PickerOptions): Pr
 		});
 
 		place.append(frame);
-		removed.observe(document, { childList: true, subtree: true });
+		// What happens in a web component is not seen from outside of it, so each one around the place is watched too.
+		for (let root = place.getRootNode(); ; root = root.host.getRootNode()) {
+			removed.observe(root, { childList: true, subtree: true });
+			if (!(root instanceof ShadowRoot)) {
+				break;
+			}
+		}
 	});
 }
 

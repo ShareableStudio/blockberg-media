@@ -8,6 +8,7 @@ Always loaded. If a change seems to need an exception, stop and ask.
 |---|---|---|
 | 1. Core | `blockberg/media` (`packages/core`) | No framework, no editor |
 | 2. Framework | `blockberg/media-laravel`, `-symfony`, `-yii3` | Core only |
+| 2. Floe | `blockberg/media-s3` | Core only |
 | 3. Editor | none, a few lines in `docs/editors.md` | The picker's `open()` only |
 
 - Core works alone, with plain PHP and an `<input>`
@@ -28,6 +29,6 @@ Always loaded. If a change seems to need an exception, stop and ask.
 
 ## Contracts
 
-`Access`, `Permission`, `Storage`, `DetailsStore`, `Csrf`, `ImageDriver`, the events, `Config`, the HTTP API and
+`Access`, `Permission`, `Storage`, `DataStorage`, `DetailsStore`, the interfaces of `Floe\`, `Csrf`, `ImageDriver`, the events, `Config`, the HTTP API and
 the picker's options are what others build on. They don't change within a major version: ask before changing one.
 Everything else is marked `@internal`.

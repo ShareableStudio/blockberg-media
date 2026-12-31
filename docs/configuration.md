@@ -26,7 +26,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `maxBytes` | 20 MB | Largest file. PHP's `upload_max_filesize` and `post_max_size` also apply |
 | `maxPixels` | 40 million | Largest picture, width × height. For AVIF this is only what the file says |
 | `dataFolder` | `.blockberg` in `folder` | Where thumbnails, alt texts and captions are kept |
-| `storage` | files on this server | Your own `Storage` |
+| `storage` | files on this server | Your own `Storage`. For Amazon S3 and Cloudflare R2 there is [a floe](s3.md) |
 | `details` | JSON files | Your own `DetailsStore`, for example in a database |
 | `csrf` | a token in the PHP session | Your own `Csrf` |
 | `images` | GD, otherwise Imagick | Your own `ImageDriver` |

@@ -20,6 +20,16 @@ services:
     environment:
       COMPOSER_CACHE_DIR: /app/runtime/cache/composer
 
+  # A server that speaks S3, for the tests of packages/s3 (make s3-test). Nothing is kept.
+  s3:
+    image: versity/versitygw:v1.12.0
+    command: posix /data
+    tmpfs:
+      - /data
+    environment:
+      ROOT_ACCESS_KEY: test
+      ROOT_SECRET_KEY: test-secret
+
   # Builds and tests the screens. Node is needed here only, never by users.
   node:
     image: node:24-alpine

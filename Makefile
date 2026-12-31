@@ -19,7 +19,7 @@ NODE := docker compose run --rm node
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build install frontend frontend-test browser-test test adapters example zip cs-fix cs-check shell clear
+.PHONY: help build install frontend frontend-test browser-test test s3-test adapters example zip cs-fix cs-check shell clear
 
 help: ## List the targets.
 	@grep -hE "^[a-z-]+:.*##" $(MAKEFILE_LIST) | sed -E "s/:.*## /\t/" | expand -t 14
@@ -44,6 +44,11 @@ browser-test: ## Test the built screens in Chromium, Firefox and WebKit (run mak
 
 test: ## Run PHPUnit.
 	$(PHP) vendor/bin/phpunit $(ARGS)
+
+s3-test: ## Install and test the S3 package against a small S3 server in Docker.
+	docker compose up --detach s3
+	$(PHP) sh -c "cd packages/s3 && composer update --no-interaction --no-progress --quiet && vendor/bin/phpunit $(ARGS)"; \
+		result=$$?; docker compose rm --stop --force s3; exit $$result
 
 adapters: ## Install and test the framework packages, each on its own, on PHP 8.5 (they need 8.4).
 	PHP_VERSION=8.5 docker compose build php

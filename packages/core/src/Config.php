@@ -20,6 +20,8 @@ use Blockberg\Media\Details\DetailsStore;
 use Blockberg\Media\Exception\ConfigException;
 use Blockberg\Media\Floe\Floe;
 use Blockberg\Media\Floe\SlugNames;
+use Blockberg\Media\Floe\StoresData;
+use Blockberg\Media\Floe\StoresFiles;
 use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Security\Csrf;
 use Blockberg\Media\Storage\Storage;
@@ -98,10 +100,46 @@ final class Config
             $floes[] = new SlugNames();
         }
 
+        $this->checkStorage($floes, $folder === '' && $dataFolder === null);
+
         $this->floes = array_values($floes);
         $this->slugNames = $slugNames || $hasSlugNames;
         $this->url = rtrim($url, '/');
         $this->access = $access instanceof \Closure ? new CallbackAccess($access) : $access ?? new DenyAll();
-        $this->dataFolder = $dataFolder ?? rtrim($folder, '/\\') . '/.blockberg';
+        // With a floe for the files `folder` may be empty, and `/.blockberg` would be at the root of the disk.
+        $this->dataFolder = $dataFolder ?? ($folder === '' && $this->storesFiles($floes) ? '' : rtrim($folder, '/\\') . '/.blockberg');
+    }
+
+    /**
+     * @param array<Floe> $floes
+     */
+    private function checkStorage(array $floes, bool $hasNoDataFolder): void
+    {
+        $data = array_filter($floes, static fn (Floe $floe): bool => $floe instanceof StoresData);
+
+        $files = array_filter($floes, static fn (Floe $floe): bool => $floe instanceof StoresFiles);
+        if (count($files) + ($this->storage === null ? 0 : 1) > 1) {
+            throw new ConfigException('The files can be in one place only: give one floe that stores files, or "storage".');
+        }
+        if (count($data) > 1) {
+            throw new ConfigException('Only one floe can store the data of the library.');
+        }
+        if ($files !== [] && $data === [] && $hasNoDataFolder) {
+            throw new ConfigException('Thumbnails and texts need a place: give "dataFolder", a folder nobody can open in a browser.');
+        }
+    }
+
+    /**
+     * @param array<Floe> $floes
+     */
+    private function storesFiles(array $floes): bool
+    {
+        foreach ($floes as $floe) {
+            if ($floe instanceof StoresFiles) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

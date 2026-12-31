@@ -16,6 +16,9 @@ release with the zip for XAMPP. Packagist reads those repositories. Started by h
 In a built package `@dev` is replaced by `^` and the version, tests are left out, and links to other folders lead to this
 repository.
 
+**A new package**, once: make its read-only repository, give the token of `SPLIT_TOKEN` access to it, and submit it on
+packagist.org after its first tag.
+
 **Before the first release**, once:
 
 - A fine-grained token of the organisation for the read-only repositories, with *Contents: read and write*, as the

@@ -21,6 +21,7 @@ const PACKAGES = [
 	{ folder: 'packages/laravel', repository: 'blockberg-media-laravel' },
 	{ folder: 'packages/symfony', repository: 'blockberg-media-symfony' },
 	{ folder: 'packages/yii3', repository: 'blockberg-media-yii3' },
+	{ folder: 'packages/s3', repository: 'blockberg-media-s3' },
 ];
 
 const tag = process.argv[2] ?? '';

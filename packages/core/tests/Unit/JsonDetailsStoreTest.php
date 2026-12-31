@@ -279,4 +279,45 @@ final class JsonDetailsStoreTest extends MediaTestCase
 
         self::assertStringContainsString('Require all denied', (string) file_get_contents($this->data . '/.htaccess'));
     }
+
+    public function testGetManyGivesDetailsForEveryFileByItsPath(): void
+    {
+        $this->set('cat.png', 'A cat', 'On a sofa');
+        $this->set('a/cat.png', 'In a');
+        $this->set('b/cat.png', 'In b');
+
+        $details = $this->store->getMany(array_map($this->path(...), ['b/cat.png', 'cat.png', 'none.png', 'a/cat.png', 'empty/cat.png']));
+
+        self::assertEquals([
+            'b/cat.png' => new Details('In b'),
+            'cat.png' => new Details('A cat', 'On a sofa'),
+            'none.png' => new Details(),
+            'a/cat.png' => new Details('In a'),
+            'empty/cat.png' => new Details(),
+        ], $details);
+    }
+
+    public function testGetManyOfNothingIsEmpty(): void
+    {
+        self::assertSame([], $this->store->getMany([]));
+    }
+
+    public function testGetManySeesATextThatChangedSinceTheLastCall(): void
+    {
+        $this->set('cat.png', 'Before');
+        $this->store->getMany([$this->path('cat.png')]);
+
+        $this->set('cat.png', 'After');
+
+        self::assertSame('After', $this->store->getMany([$this->path('cat.png')])['cat.png']->alt);
+    }
+
+    public function testGetManyRefusesADamagedFile(): void
+    {
+        $this->put('details/a/.details.json', '{"cat.png":{"alt":"Rescue me"', $this->data);
+
+        $this->expectException(StorageException::class);
+
+        $this->store->getMany([$this->path('cat.png'), $this->path('a/cat.png')]);
+    }
 }

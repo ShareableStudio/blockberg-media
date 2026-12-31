@@ -32,12 +32,13 @@ packages/
   laravel/           blockberg/media-laravel   route, gate, session, events
   symfony/           blockberg/media-symfony   the same, as a bundle
   yii3/              blockberg/media-yii3      the same, for yiisoft/config
+  s3/                blockberg/media-s3        a floe: files on Amazon S3 or Cloudflare R2
 examples/plain-php/  a sign-in, a form field, TinyMCE; `make zip` packs it for XAMPP
 docs/
 ```
 
 All packages share one version and are released together. The framework packages follow the newest major of their
-framework and need PHP 8.4; core stays on 8.2.
+framework and need PHP 8.4; core and the S3 package stay on 8.2.
 
 ## Rules
 
@@ -54,6 +55,7 @@ make install                    # Composer and npm dependencies
 make frontend                   # build the screens into packages/core/dist; needed before the PHP tests
 make frontend-test              # lint and unit tests of the TypeScript code
 make browser-test               # Playwright; flags go in ARGS="--project=chromium"
+make s3-test                    # install and test the S3 package against a small S3 server
 make adapters                   # install and test the framework packages on PHP 8.5
 make example                    # http://localhost:8111, password "example"
 make zip                        # runtime/blockberg-media.zip for XAMPP

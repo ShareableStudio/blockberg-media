@@ -205,7 +205,7 @@ final class MediaLibrary implements RequestHandlerInterface
             $config,
             $storage,
             $config->details ?? ($files instanceof PrivateFiles ? new JsonDetailsStore($files) : new DataDetailsStore($files)),
-            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels),
+            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels, $config->moreTypes),
             new UrlDownload(new UrlGuard(), new CurlFetcher()),
             $images,
             new Thumbnails($files, $images),

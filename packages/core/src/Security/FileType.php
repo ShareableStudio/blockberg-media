@@ -20,12 +20,18 @@ final class FileType
      * @param list<string> $extensions the first one is the usual one
      * @param string       $mime       what the file is sent and reported as
      * @param list<string> $detected   what PHP may find when it looks at the content
+     * @param list<string> $starts     the first bytes, one of these; empty when PHP tells the type well enough
+     * @param list<string> $contains   bytes that have to be somewhere in the file, one of these
+     * @param bool         $isDefault  whether it is allowed without being named in `Config`
      */
     public function __construct(
         public readonly string $kind,
         public readonly array $extensions,
         public readonly string $mime,
         public readonly array $detected,
+        public readonly array $starts = [],
+        public readonly array $contains = [],
+        public readonly bool $isDefault = true,
     ) {
     }
 
@@ -36,10 +42,15 @@ final class FileType
     }
 
     /**
+     * Every type the library knows by itself, also those that are off until `Config` names them. Types that an
+     * application declares with `moreTypes` are not among them.
+     *
      * @return list<self>
      */
     public static function known(): array
     {
+        // Some systems know Office files only as "data". They are all ZIP files.
+        $zip = ["PK\x03\x04"];
         $office = ['application/zip', 'application/octet-stream'];
         $word = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         $excel = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -47,6 +58,11 @@ final class FileType
         $text = 'application/vnd.oasis.opendocument.text';
         $sheet = 'application/vnd.oasis.opendocument.spreadsheet';
         $slides = 'application/vnd.oasis.opendocument.presentation';
+        // The old Office files, and installers of Windows, are all the same kind of container, and PHP can't always
+        // tell them apart. The name of the main part in it, in UTF-16, can.
+        $container = ["\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"];
+        $oldOffice = ['application/CDFV2', 'application/x-ole-storage', 'application/vnd.ms-office', 'application/octet-stream'];
+        $part = static fn (string $name): string => implode("\0", str_split($name)) . "\0";
 
         return [
             new self('image', ['jpg', 'jpeg'], 'image/jpeg', ['image/jpeg']),
@@ -65,12 +81,20 @@ final class FileType
             new self('document', ['pdf'], 'application/pdf', ['application/pdf']),
             new self('document', ['txt'], 'text/plain', ['text/plain']),
             new self('document', ['csv'], 'text/csv', ['text/csv', 'text/plain', 'application/csv']),
-            new self('document', ['docx'], $word, [$word, ...$office]),
-            new self('document', ['xlsx'], $excel, [$excel, ...$office]),
-            new self('document', ['pptx'], $powerPoint, [$powerPoint, ...$office]),
+            new self('document', ['docx'], $word, [$word, ...$office], $zip),
+            new self('document', ['xlsx'], $excel, [$excel, ...$office], $zip),
+            new self('document', ['pptx'], $powerPoint, [$powerPoint, ...$office], $zip),
             new self('document', ['odt'], $text, [$text]),
             new self('document', ['ods'], $sheet, [$sheet]),
             new self('document', ['odp'], $slides, [$slides]),
+            new self('document', ['doc'], 'application/msword', ['application/msword', ...$oldOffice], $container, [$part('WordDocument')], false),
+            new self('document', ['xls'], 'application/vnd.ms-excel', ['application/vnd.ms-excel', ...$oldOffice], $container, [$part('Workbook'), $part('Book')], false),
+            new self('document', ['ppt'], 'application/vnd.ms-powerpoint', ['application/vnd.ms-powerpoint', ...$oldOffice], $container, [$part('PowerPoint Document')], false),
+            new self('document', ['rtf'], 'application/rtf', ['text/rtf', 'application/rtf'], isDefault: false),
+            new self('document', ['zip'], 'application/zip', ['application/zip'], isDefault: false),
+            new self('document', ['rar'], 'application/vnd.rar', ['application/vnd.rar', 'application/x-rar'], isDefault: false),
+            new self('document', ['7z'], 'application/x-7z-compressed', ['application/x-7z-compressed'], isDefault: false),
+            new self('image', ['bmp'], 'image/bmp', ['image/bmp', 'image/x-ms-bmp'], isDefault: false),
         ];
     }
 }

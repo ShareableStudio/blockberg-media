@@ -1,4 +1,4 @@
-# Floes
+# Blockberg Floes
 
 A floe is a plugin of Blockberg: a piece of ice next to the big one. It adds something to the library without changing
 it. It is a PHP class; give an object of it to `Config`:

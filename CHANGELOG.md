@@ -11,5 +11,5 @@ The first version.
   a picture editor
 - `picker.js` for form fields, TinyMCE, CKEditor and Tiptap, from the library or as a static file
 - `blockberg/media-laravel`, `blockberg/media-symfony` and `blockberg/media-yii3`
-- Floes, the plugins of Blockberg: `SlugNames` writes names for clean addresses, and you can write your own for names
+- Blockberg Floes, our plugins: `SlugNames` writes names for clean addresses, and you can write your own for names
 - A zip for XAMPP and shared hosting

@@ -30,7 +30,7 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `details` | JSON files | Your own `DetailsStore`, for example in a database |
 | `csrf` | a token in the PHP session | Your own `Csrf` |
 | `images` | GD, otherwise Imagick | Your own `ImageDriver` |
-| `floes` | none | A list of [floes](floes.md); they run in this order |
+| `floes` | none | A list of [Blockberg Floes](floes.md); they run in this order |
 | `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited` |
 
 Known file types: jpg, jpeg, png, gif, webp, avif, svg, mp4, m4v, webm, mov, mp3, m4a, ogg, wav, pdf, txt, csv, docx,

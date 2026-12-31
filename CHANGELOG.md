@@ -5,8 +5,6 @@ All packages share one version. What changes for users is listed here; versions 
 
 ## 1.1.0
 
-Not released yet.
-
 - `blockberg/media-s3`: a Blockberg Floe that keeps the files on Amazon S3 or Cloudflare R2
 - Two new places for floes: `StoresFiles` and `StoresData`
 - More file types, off until you name them in the new option `moreTypes`: doc, xls, ppt, rtf, zip, rar, 7z and bmp. The same

@@ -94,10 +94,10 @@ final class Router
             'upload' => self::upload($input),
             'upload-url' => new UploadFromUrl($input->path('folder'), $input->text('url')),
             'folder/create' => new CreateFolder($input->path('folder'), $names->folder($input->text('name'))),
-            'rename' => new RenameItem($input->requiredPath('path'), $input->text('name'), $names),
-            'move' => new MoveItems($input->paths('paths'), $input->path('target')),
+            'rename' => new RenameItem($input->requiredPath('path'), $input->text('name'), $names, $input->flag('confirmed')),
+            'move' => new MoveItems($input->paths('paths'), $input->path('target'), $input->flag('confirmed')),
             'copy' => new CopyItems($input->paths('paths'), $input->path('target')),
-            'delete' => new DeleteItems($input->paths('paths')),
+            'delete' => new DeleteItems($input->paths('paths'), $input->flag('confirmed')),
             'details' => new UpdateDetails($input->requiredPath('path'), $input->text('alt'), $input->text('caption')),
             'image/edit' => self::edit($input),
             default => throw new InvalidInputException('There is no such route.'),
@@ -137,6 +137,7 @@ final class Router
                 $input->has('maxHeight') ? $input->number('maxHeight') : null,
             ),
             $input->flag('asCopy'),
+            $input->flag('confirmed'),
         );
     }
 }

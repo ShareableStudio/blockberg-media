@@ -19,13 +19,13 @@ use Blockberg\Media\Exception\ImageException;
 use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Image\ImageEdit;
 use Blockberg\Media\Image\ImageInfo;
-use Blockberg\Media\Image\JpegMetadata;
 use Blockberg\Media\Storage\TemporaryFile;
 
 /**
  * Makes large pictures smaller on upload, so that they fit in a box and keep their shape: `new ResizeImages(1600, 1200)`.
  *
- * Moving pictures, SVG, AVIF and everything this server can't change are stored as they are.
+ * Moving pictures, SVG, AVIF, everything this server can't change, and pictures that would need more bytes are stored as
+ * they are.
  */
 final class ResizeImages implements ChangesUploads
 {
@@ -46,11 +46,18 @@ final class ResizeImages implements ChangesUploads
         }
 
         $content = (string) file_get_contents($upload->path);
-        $size = ImageInfo::fromString($content)?->upright($upload->mime === 'image/jpeg' ? JpegMetadata::orientation($content) : 1);
+        $orientation = ImageInfo::orientation($content, $upload->mime);
+        // The drivers turn only a JPEG upright, and leave out what says how to turn it.
+        if ($orientation !== 1 && $upload->mime !== 'image/jpeg') {
+            return null;
+        }
+
+        $size = ImageInfo::fromString($content)?->upright($orientation);
         if ($size === null || ($size->width <= $this->maxWidth && $size->height <= $this->maxHeight)
             || ImageInfo::isAnimated($content, $upload->mime)) {
             return null;
         }
+        $bytes = strlen($content);
         unset($content);
 
         $result = new TemporaryFile();
@@ -61,6 +68,7 @@ final class ResizeImages implements ChangesUploads
             return null;
         }
 
-        return new ChangedUpload($result->content());
+        // A drawing with few colours can need more bytes when it is smaller.
+        return $result->size() < $bytes ? new ChangedUpload($result->content()) : null;
     }
 }

@@ -43,7 +43,7 @@ as people see it, also when the phone was turned.
 
 ## Write one
 
-A floe implements the interface of the place it wants to take part in. More will follow.
+A floe implements the interface of the place it wants to take part in, or of several.
 
 ### `NamesItems`: names of new files and folders
 
@@ -104,6 +104,45 @@ final class PhotosAsWebp implements ChangesUploads
         } finally {
             unlink($target);
         }
+
+### Before something is changed
+
+These are asked after the permission was checked and before anything is changed:
+
+| Interface | Method | Asked before |
+|---|---|---|
+| `BeforeDelete` | `beforeDelete(array $items)` | Files or folders are deleted |
+| `BeforeRename` | `beforeRename(StoredItem $item, StoragePath $to)` | A file or folder gets another name |
+| `BeforeMove` | `beforeMove(array $items, StoragePath $folder)` | Files or folders go into another folder |
+| `BeforeEdit` | `beforeEdit(StoredItem $image)` | An edited picture replaces the old one; not when it is saved as a copy |
+| `BeforeUpload` | `beforeUpload(StoragePath $file, string $mime, int $size)` | An uploaded file is stored, also one from a web address |
+
+Each returns `null` to go on, or an `Answer`: `Answer::ask()` shows the user a question first, `Answer::refuse()` says
+why it can't be done. This one asks before a file is deleted that a page still uses:
+
+```php
+use Blockberg\Media\Floe\Answer;
+use Blockberg\Media\Floe\BeforeDelete;
+use Blockberg\Media\Floe\Line;
+
+final class AskBeforeDeletingUsedFiles implements BeforeDelete
+{
+    public function __construct(private readonly Pages $pages)
+    {
+    }
+
+    public function beforeDelete(array $items): ?Answer
+    {
+        $lines = [];
+        foreach ($items as $item) {
+            // A chosen folder is one item: look for everything below it.
+            $pages = $item->isFolder ? $this->pages->usingFolder($item->path->value) : $this->pages->using($item->path->value);
+            foreach ($pages as $page) {
+                $lines[] = new Line($page->title, '/pages/' . $page->id);
+            }
+        }
+
+        return $lines === [] ? null : Answer::ask('These pages use it:', $lines, 'Delete it anyway');
     }
 }
 ```
@@ -116,6 +155,24 @@ final class PhotosAsWebp implements ChangesUploads
   is refused
 - An exception of the image driver refuses the upload too. Catch it to store the file unchanged
 - With several floes, each gets what the one before it made. The floes for names have run already
+- `$items` is a list of `StoredItem`, everything that was chosen, in one call. `$item->path->value` is the path, such as
+  `images/cat.jpg`
+- All texts are plain text, not HTML, and are shown as they are: write them in the language of your users
+- A line is a text or a `Line` with a link, which opens in a new tab. The address starts with `https://`, `http://` or a
+  single `/`; anything else throws a `FloeException`
+- The third value of `ask()` is the text of the button to go on. Without it, or with more than one question, the library
+  uses its own
+- With several floes all are asked. The first refusal wins; otherwise the user sees all questions together
+- When the user goes on, the floes are asked again: a question is then passed over, a refusal still counts. So only
+  look here, and change nothing; for that there are the events
+- An upload can only be refused. `Answer::ask()` from `beforeUpload()` throws a `FloeException`. `$file` has the name
+  the file will have, and `$size` is what will be stored
+- When a floe throws, nothing was changed, and the error goes to the log like any other
+
+The library asks one question itself: before a folder is deleted that has files of types it doesn't show. Hidden files,
+those with a name that starts with a dot, are not counted; they are deleted with the folder.
+
+### Afterwards
 
 To do something after a file was stored, moved, edited or deleted, use the [`events`](configuration.md).
 

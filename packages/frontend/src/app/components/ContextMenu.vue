@@ -6,16 +6,11 @@ This file is part of Blockberg Media.
 @link      https://blockberg.dev
 @license   MIT (see LICENSE)
 -->
-<script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+<script lang="ts">
 import type { Action } from '../actions';
-import { useMedia } from '../context';
-import ActionButton from './ActionButton.vue';
 
-/** The least space between the menu and the edge of the window. */
-const EDGE = 8;
-
-const props = defineProps<{
+export interface Menu {
+	key: number;
 	actions: Action[];
 	label: string;
 	x: number;
@@ -26,33 +21,43 @@ const props = defineProps<{
 	marked: HTMLElement | null;
 	/** Opened with the keyboard, so it starts on the first entry. */
 	byKey: boolean;
-}>();
-const emit = defineEmits<{ close: [] }>();
+}
+</script>
+
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useMedia } from '../context';
+import ActionButton from './ActionButton.vue';
+
+/** The least space between the menu and the edge of the window. */
+const EDGE = 8;
+
+const props = defineProps<{ menu: Menu }>();
+const emit = defineEmits<{ close: [menu: Menu] }>();
 
 const { library } = useMedia();
-const menu = ref<HTMLElement>();
+const list = ref<HTMLElement>();
 const place = ref({ left: '0', top: '0' });
-let isGone = false;
 let frame = 0;
 
 function entries(): HTMLElement[] {
-	return [...(menu.value?.children ?? [])] as HTMLElement[];
+	return [...(list.value?.children ?? [])] as HTMLElement[];
 }
 
 /** At the pointer, or to the other side of it where there is no room. */
 function fit(): void {
-	if (menu.value === undefined) {
+	if (list.value === undefined) {
 		return;
 	}
-	const { offsetWidth: width, offsetHeight: height } = menu.value;
+	const { offsetWidth: width, offsetHeight: height } = list.value;
 	const within = (at: number, size: number, room: number): string =>
 		`${Math.max(EDGE, Math.min(at + size > room - EDGE ? at - size : at, room - size - EDGE))}px`;
-	place.value = { left: within(props.x, width, window.innerWidth), top: within(props.y, height, window.innerHeight) };
+	place.value = { left: within(props.menu.x, width, window.innerWidth), top: within(props.menu.y, height, window.innerHeight) };
 }
 
 function close(): void {
-	props.from.focus({ preventScroll: true });
-	emit('close');
+	props.menu.from.focus({ preventScroll: true });
+	emit('close', props.menu);
 }
 
 function run(action: Action): void {
@@ -62,9 +67,9 @@ function run(action: Action): void {
 }
 
 function press(event: KeyboardEvent): void {
-	const list = entries();
-	const index = list.indexOf(document.activeElement as HTMLElement);
-	const last = list.length - 1;
+	const all = entries();
+	const index = all.indexOf(document.activeElement as HTMLElement);
+	const last = all.length - 1;
 	const steps: Record<string, number> = {
 		ArrowDown: index === last ? 0 : index + 1,
 		ArrowUp: index <= 0 ? last : index - 1,
@@ -73,14 +78,14 @@ function press(event: KeyboardEvent): void {
 	};
 	const step = steps[event.key];
 	if (step !== undefined) {
-		list[step]?.focus();
+		all[step]?.focus();
 	} else if (event.key === 'Enter' || event.key === ' ') {
-		list[index]?.click();
+		all[index]?.click();
 	} else if (event.key === 'Escape' || event.key === 'Tab') {
 		close();
 	} else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
 		const letter = plain(event.key);
-		[...list.slice(index + 1), ...list.slice(0, index + 1)].find((entry) => plain(entry.textContent).startsWith(letter))?.focus();
+		[...all.slice(index + 1), ...all.slice(0, index + 1)].find((entry) => plain(entry.textContent).startsWith(letter))?.focus();
 	} else {
 		return;
 	}
@@ -93,51 +98,49 @@ function plain(value: string): string {
 }
 
 function leave(event: FocusEvent): void {
-	// Taking it off the page moves the focus too, and by then another menu may be open.
-	if (!isGone && !menu.value?.contains(event.relatedTarget as Node | null)) {
-		emit('close');
+	if (!list.value?.contains(event.relatedTarget as Node | null)) {
+		emit('close', props.menu);
 	}
 }
 
 function scroll(event: Event): void {
-	if (event.target !== menu.value) {
+	if (event.target !== list.value) {
 		close();
 	}
 }
 
 onMounted(() => {
 	fit();
-	props.marked?.classList.add('has-menu');
-	(props.byKey ? entries()[0] : menu.value)?.focus({ preventScroll: true });
+	props.menu.marked?.classList.add('has-menu');
+	(props.menu.byKey ? entries()[0] : list.value)?.focus({ preventScroll: true });
 	// From the next frame on: until then the browser may still tell of the scrolling that brought the item here.
 	frame = requestAnimationFrame(() => window.addEventListener('scroll', scroll, true));
 	window.addEventListener('resize', close);
 });
 onBeforeUnmount(() => {
-	isGone = true;
-	props.marked?.classList.remove('has-menu');
+	props.menu.marked?.classList.remove('has-menu');
 	cancelAnimationFrame(frame);
 	window.removeEventListener('scroll', scroll, true);
 	window.removeEventListener('resize', close);
 });
-watch(() => props.actions.length, fit, { flush: 'post' });
-watch(() => [library.folder, library.foldersChanged, ...library.can, ...library.folders.map(({ id }) => id), ...library.files.map(({ id }) => id)].join('\n'), close);
+/** Also when something else is chosen: what the menu is for would no longer be what is shown as chosen. */
+watch(() => [library.folder, library.foldersChanged, ...library.can, ...library.folders.map(({ id }) => id), ...library.files.map(({ id }) => id), '', ...library.chosen.map(({ id }) => id)].join('\n'), close);
 </script>
 
 <template>
 	<div
-		ref="menu"
+		ref="list"
 		class="menu is-floating"
 		role="menu"
 		tabindex="-1"
-		:aria-label="label"
+		:aria-label="menu.label"
 		:style="place"
 		@keydown="press"
 		@focusout="leave"
 		@contextmenu.prevent.stop
 	>
 		<ActionButton
-			v-for="action in actions"
+			v-for="action in menu.actions"
 			:key="action.text"
 			:action="action"
 			role="menuitem"

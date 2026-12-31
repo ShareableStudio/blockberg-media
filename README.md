@@ -94,7 +94,7 @@ use Blockberg\Media\Floe\{ResizeImages, SlugNames};
 
 new Config(
     // ...
-    floes: [new SlugNames(), new ResizeImages()],
+    floes: [new SlugNames(), new ResizeImages(2560, 2560)],
 );
 ```
 

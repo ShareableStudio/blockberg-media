@@ -32,12 +32,17 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final class Config
 {
+    private const LOCALES = ['en', 'vi'];
+
     public readonly string $url;
     public readonly Access $access;
     public readonly string $dataFolder;
 
     /** @var list<Floe> with SlugNames, also when it was switched on with `slugNames` */
     public readonly array $floes;
+
+    /** @var list<string> */
+    public readonly array $styles;
 
     /** Whether new names are written for clean addresses, by the option or by the floe. */
     public readonly bool $slugNames;
@@ -65,6 +70,12 @@ final class Config
      * @param list<Floe>              $floes      see `Blockberg\Media\Floe`; they run in this order
      * @param array<int|string, mixed>  $moreTypes    file types allowed beside the others: `['doc', 'zip']`, or a type of
      *                                                your own, `['dwg' => ['mime' => 'image/vnd.dwg']]`
+     * @param list<string>              $styles       stylesheets of the application, loaded after ours: paths on the
+     *                                                same site, such as `/css/media.css`
+     * @param string|null               $title        instead of the name of the library; empty for no heading
+     * @param string|null               $logo         a picture before the title: a path on the same site, or an address
+     *                                                on the server of $url
+     * @param string|null               $locale       `en` or `vi`: fixes the language, without a button to change it
      */
     public function __construct(
         public readonly string $folder,
@@ -84,6 +95,10 @@ final class Config
         bool $slugNames = false,
         array $floes = [],
         public readonly array $moreTypes = [],
+        array $styles = [],
+        public readonly ?string $title = null,
+        public readonly ?string $logo = null,
+        public readonly ?string $locale = null,
     ) {
         if (preg_match('#^(/|https?://)#i', $url) !== 1) {
             throw new ConfigException(sprintf('The address "%s" has to start with "/", "http://" or "https://".', $url));
@@ -103,14 +118,52 @@ final class Config
             $floes[] = new SlugNames();
         }
 
+        foreach ($styles as $style) {
+            if (!is_string($style) || !self::isLocalPath($style)) {
+                throw new ConfigException(sprintf('A stylesheet has to be on the same site: a path that starts with one "/", not "%s".', is_string($style) ? $style : get_debug_type($style)));
+            }
+        }
+        if ($logo !== null && !self::isLocalPath($logo) && !self::isOnServerOf($url, $logo)) {
+            throw new ConfigException(sprintf('The logo has to be a path that starts with one "/", or on the server of "url", not "%s".', $logo));
+        }
+        if ($locale !== null && !in_array($locale, self::LOCALES, true)) {
+            throw new ConfigException(sprintf('The locale has to be one of %s, not "%s".', implode(', ', self::LOCALES), $locale));
+        }
+
         $this->checkStorage($floes, $folder === '' && $dataFolder === null);
 
         $this->floes = array_values($floes);
+        $this->styles = array_values($styles);
         $this->slugNames = $slugNames || $hasSlugNames;
         $this->url = rtrim($url, '/');
         $this->access = $access instanceof \Closure ? new CallbackAccess($access) : $access ?? new DenyAll();
         // With a floe for the files `folder` may be empty, and `/.blockberg` would be at the root of the disk.
         $this->dataFolder = $dataFolder ?? ($folder === '' && $this->storesFiles($floes) ? '' : rtrim($folder, '/\\') . '/.blockberg');
+    }
+
+    /**
+     * The scheme, name and port of an address such as `https://cdn.example.com/uploads`; empty for a path.
+     *
+     * @internal
+     */
+    public static function originOf(string $url): string
+    {
+        return preg_match('#^https?://[a-z0-9.\-]+(:\d+)?(?=/|$)#iD', $url, $origin) === 1 ? $origin[0] : '';
+    }
+
+    /** Browsers read "//name", "/\name" and a tab between the two slashes as another site. */
+    private static function isLocalPath(string $path): bool
+    {
+        return preg_match('#^/(?!/)[^\\\\\x00-\x1f\x7f]*$#D', $path) === 1;
+    }
+
+    private static function isOnServerOf(string $url, string $address): bool
+    {
+        $origin = self::originOf($address);
+
+        return $origin !== ''
+            && strcasecmp($origin, self::originOf($url)) === 0
+            && self::isLocalPath('/' . ltrim(substr($address, strlen($origin)), '/'));
     }
 
     /**

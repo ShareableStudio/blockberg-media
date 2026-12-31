@@ -72,7 +72,7 @@ final class MediaLibrary implements RequestHandlerInterface
         $this->csrf = $config->csrf ?? new SessionCsrf();
         $this->names = new Names($config->floes);
         $this->assets = new Assets(dirname(__DIR__) . '/dist');
-        $this->page = new AppPage($this->assets, $config->url);
+        $this->page = new AppPage($this->assets, $config->url, $config->styles, $config->title, $config->logo, $config->locale);
         $this->runner = new ActionRunner($config->access, function () use ($config): Services {
             $this->releaseSession();
 

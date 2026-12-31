@@ -32,6 +32,10 @@ use Blockberg\Media\{Config, MediaLibrary};
 | `csrf` | a token in the PHP session | Your own `Csrf` |
 | `images` | GD, otherwise Imagick | Your own `ImageDriver` |
 | `floes` | none | A list of [Blockberg Floes](floes.md); they run in this order |
+| `styles` | none | Your own stylesheets, loaded after ours, to give the screens [another look](theming.md) |
+| `title` | `Blockberg Media` | Your own heading and page title. An empty text shows no heading |
+| `logo` | none | Address of a picture before the title |
+| `locale` | the user chooses | `en` or `vi`: fixes the language and hides the button for it, see [theming](theming.md#title-logo-and-language) |
 | `events` | none | A PSR-14 dispatcher; it receives `FileUploaded`, `ItemMoved`, `ItemDeleted` and `ImageEdited`, after it happened. To take part before, write a [floe](floes.md#before-something-is-changed) |
 
 ## More file types

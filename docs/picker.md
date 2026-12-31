@@ -72,6 +72,7 @@ if (file) {
 The result is a [file](http-api.md#a-file), or `null` when the user closed the library.
 
 - The library has to be on the same site as the page
+- Its frame takes the colours of a [theme](theming.md#the-picker), when your page has one
 - `types` helps the user. It is no protection: check on your server what your form receives
 - If your site sends a Content Security Policy, allow `frame-src 'self'` and `script-src 'self'`
 - The address of the library may have values of your own: `BlockbergMedia.open({ url: '/index.php?page=media' })`

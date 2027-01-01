@@ -1,5 +1,9 @@
 # Blockberg Media
 
+[![Latest version](https://img.shields.io/packagist/v/blockberg/media)](https://packagist.org/packages/blockberg/media)
+[![CI](https://img.shields.io/github/actions/workflow/status/ShareableStudio/blockberg-media/ci.yml?branch=main&label=CI)](https://github.com/ShareableStudio/blockberg-media/actions/workflows/ci.yml?query=branch%3Amain)
+[![PHP](https://img.shields.io/packagist/dependency-v/blockberg/media/php)](https://packagist.org/packages/blockberg/media)
+
 A free file manager and media library for any PHP app. Works with any editor, or none.
 
 **[Try it in your browser](https://blockberg.dev/demo/media/)**, with nothing to install. Your files stay on your device.

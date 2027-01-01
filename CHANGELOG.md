@@ -3,7 +3,7 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.2
 
 - On a narrow phone the title and the buttons at the top stay in one row
 

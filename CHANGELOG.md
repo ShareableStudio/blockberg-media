@@ -3,6 +3,10 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- On a narrow phone the title and the buttons at the top stay in one row
+
 ## 1.1.1
 
 - On a phone the details of a file take the whole screen above the buttons

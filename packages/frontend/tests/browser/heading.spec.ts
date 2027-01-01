@@ -43,6 +43,22 @@ async function expectHeadInOrder(page: Page, width: number): Promise<void> {
 	}
 }
 
+/** The title and the buttons are in one row, and the search is below them. */
+async function expectOneRowAboveSearch(head: Locator, count: number): Promise<void> {
+	const { middles, bottom, search } = await head.evaluate((element) => {
+		const boxes = [...element.children].filter((part) => part.checkVisibility() && !part.matches('.search')).map((part) => part.getBoundingClientRect());
+
+		return {
+			middles: boxes.map((box) => (box.top + box.bottom) / 2),
+			bottom: Math.max(...boxes.map((box) => box.bottom)),
+			search: (element.querySelector('.search') as HTMLElement).getBoundingClientRect().top,
+		};
+	});
+	expect(middles).toHaveLength(count);
+	expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+	expect(search).toBeGreaterThanOrEqual(bottom);
+}
+
 const heading = (page: Page): Locator => page.getByRole('heading', { level: 1 });
 
 async function isOnScreen(element: Locator): Promise<boolean> {
@@ -150,6 +166,9 @@ for (const width of [1200, 360]) {
 					expect(await isOnScreen(page.locator('h1 span')), 'A phone has room for the logo only').toBe(width > 760);
 				}
 				await expectHeadInOrder(page, width);
+				if (width < 560) {
+					await expectOneRowAboveSearch(page.locator('.head'), 5);
+				}
 				await expect(heading(page)).toHaveAccessibleName(title);
 			});
 		}
@@ -160,8 +179,52 @@ for (const width of [1200, 360]) {
 		await openLibrary(page, lib, { title: '', url: '1' });
 
 		await expectHeadInOrder(page, width);
+		if (width < 560) {
+			await expectOneRowAboveSearch(page.locator('.head'), 5);
+		}
 	});
 }
+
+test.describe('a phone held upright', () => {
+	for (const width of [390, 375, 360, 320]) {
+		for (const [language, upload] of Object.entries({ en: 'Upload', vi: 'Tải lên' })) {
+			for (const hasUrl of [false, true]) {
+				test(`has the title and every button in one row at ${width} pixels, ${language}${hasUrl ? ', with the button for a web address' : ''}`, async ({ page, lib }) => {
+					await page.setViewportSize({ width, height: 760 });
+					await openLibrary(page, lib, { fixed: language, ...(hasUrl ? { url: '1' } : {}) });
+
+					await expectHeadInOrder(page, width);
+					await expectOneRowAboveSearch(page.locator('.head'), hasUrl ? 5 : 4);
+					const room = await page.getByRole('button', { name: upload, exact: true }).evaluate((button) => {
+						const range = document.createRange();
+						range.selectNodeContents(button);
+						const { paddingLeft, paddingRight } = getComputedStyle(button);
+
+						return button.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - range.getBoundingClientRect().width;
+					});
+					expect(room, 'The button has room for its text').toBeGreaterThanOrEqual(-1);
+					if (width >= 360 && !hasUrl) {
+						expect(await heading(page).evaluate((element) => element.scrollWidth > element.clientWidth), 'The title has room').toBe(false);
+					}
+				});
+			}
+		}
+	}
+
+	for (const [language, upload] of Object.entries({ en: 'Upload', vi: 'Tải lên' })) {
+		test(`has the button to close the picker in the same row at 320 pixels, ${language}`, async ({ page, lib }) => {
+			await page.setViewportSize({ width: 320, height: 760 });
+			const options = { url: `/media.php?lib=${lib}&url=1`, locale: language };
+			await page.goto(`/page.html?lib=${lib}&options=${encodeURIComponent(JSON.stringify(options))}`);
+			await page.waitForFunction(() => 'BlockbergMedia' in window);
+			await page.locator('#open').click();
+
+			const frame = page.frameLocator('dialog iframe');
+			await expect(frame.getByRole('button', { name: upload, exact: true })).toBeVisible();
+			await expectOneRowAboveSearch(frame.locator('.head'), 6);
+		});
+	}
+});
 
 test.describe('a language fixed by the application', () => {
 	const switches = (page: Page): Locator => page.getByRole('button', { name: /^(English|Tiếng Việt)$/ });

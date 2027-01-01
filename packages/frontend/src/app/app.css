@@ -1457,6 +1457,24 @@ select.input:hover {
 	}
 }
 
+/* A phone held upright: the title gives way before a button goes to a second row. */
+
+@media (max-width: 559px) {
+	.head {
+		gap: 8px 6px;
+	}
+
+	.head h1 {
+		flex: 1 1 0;
+		margin-right: 0;
+	}
+
+	.head .button:not(.is-square) {
+		flex: none;
+		padding: 0 11px;
+	}
+}
+
 /* A phone on its side is low: one row for each bar leaves the height to the files and the picture. */
 
 @media (min-width: 560px) and (max-width: 760px) {

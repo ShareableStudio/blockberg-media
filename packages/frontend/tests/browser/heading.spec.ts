@@ -204,6 +204,9 @@ test.describe('a phone held upright', () => {
 					});
 					expect(room, 'The button has room for its text').toBeGreaterThanOrEqual(-1);
 					if (width >= 360 && !hasUrl) {
+						// Wider letters may cut the title, so the font is not left to the system.
+						await page.locator('html').evaluate((html) => html.style.setProperty('--blockberg-media-font', '"Liberation Sans", Arial'));
+						await expect(heading(page)).toHaveCSS('font-family', /^"?Liberation Sans/);
 						expect(await heading(page).evaluate((element) => element.scrollWidth > element.clientWidth), 'The title has room').toBe(false);
 					}
 				});
@@ -212,17 +215,25 @@ test.describe('a phone held upright', () => {
 	}
 
 	for (const [language, upload] of Object.entries({ en: 'Upload', vi: 'Tải lên' })) {
-		test(`has the button to close the picker in the same row at 320 pixels, ${language}`, async ({ page, lib }) => {
-			await page.setViewportSize({ width: 320, height: 760 });
-			const options = { url: `/media.php?lib=${lib}&url=1`, locale: language };
-			await page.goto(`/page.html?lib=${lib}&options=${encodeURIComponent(JSON.stringify(options))}`);
-			await page.waitForFunction(() => 'BlockbergMedia' in window);
-			await page.locator('#open').click();
+		for (const isWide of [false, true]) {
+			test(`has the button to close the picker in the same row at 320 pixels, ${language}${isWide ? ', with wide letters' : ''}`, async ({ page, lib }) => {
+				await page.setViewportSize({ width: 320, height: 760 });
+				const options = { url: `/media.php?lib=${lib}&url=1`, locale: language };
+				await page.goto(`/page.html?lib=${lib}&options=${encodeURIComponent(JSON.stringify(options))}`);
+				await page.waitForFunction(() => 'BlockbergMedia' in window);
+				await page.locator('#open').click();
 
-			const frame = page.frameLocator('dialog iframe');
-			await expect(frame.getByRole('button', { name: upload, exact: true })).toBeVisible();
-			await expectOneRowAboveSearch(frame.locator('.head'), 6);
-		});
+				const frame = page.frameLocator('dialog iframe');
+				const button = frame.getByRole('button', { name: upload, exact: true });
+				await expect(button).toBeVisible();
+				if (isWide) {
+					await button.evaluate((element) => {
+						element.style.letterSpacing = '2px';
+					});
+				}
+				await expectOneRowAboveSearch(frame.locator('.head'), 6);
+			});
+		}
 	}
 });
 

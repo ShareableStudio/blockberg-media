@@ -1475,6 +1475,19 @@ select.input:hover {
 	}
 }
 
+/* The narrowest phones, where the letters of the system may be wide too. */
+
+@media (max-width: 359px) {
+	.head {
+		gap: 8px 4px;
+	}
+
+	.head .button:not(.is-square) {
+		gap: 6px;
+		padding: 0 8px;
+	}
+}
+
 /* A phone on its side is low: one row for each bar leaves the height to the files and the picture. */
 
 @media (min-width: 560px) and (max-width: 760px) {

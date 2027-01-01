@@ -259,15 +259,21 @@ export async function coveredOnTheWayBack(screens: Screens): Promise<string[]> {
 	let hasArrived = false;
 	for (let step = 0; step < 20 && !hasArrived; step++) {
 		await page.keyboard.press('Shift+Tab');
-		const at = await details.evaluate((panel) => {
+		const at = await details.evaluate(async (panel) => {
 			const element = document.activeElement as HTMLElement;
 			const head = panel.querySelector('.details-head') as HTMLElement;
+			const hidden = (): number => head.getBoundingClientRect().bottom - element.getBoundingClientRect().top;
+			// WebKit may scroll a focused textarea into view some frames late: only what stays covered is a defect.
+			const end = performance.now() + 2000;
+			while (!head.contains(element) && hidden() > 0.5 && performance.now() < end) {
+				await new Promise(requestAnimationFrame);
+			}
 
 			return {
 				isInside: panel.contains(element),
 				isInHead: head.contains(element),
 				name: element.textContent?.trim() || element.tagName.toLowerCase(),
-				hidden: head.getBoundingClientRect().bottom - element.getBoundingClientRect().top,
+				hidden: hidden(),
 				height: element.getBoundingClientRect().height,
 			};
 		});

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\S3\Tests\Support;
 
+use AsyncAws\Core\Exception\Http\ClientException;
 use AsyncAws\S3\S3Client;
 use Blockberg\Media\S3\Bucket;
 use Blockberg\Media\Tests\Support\MediaTestCase;
@@ -59,9 +60,22 @@ abstract class S3TestCase extends MediaTestCase
             foreach (array_reverse($this->objectKeys($bucket)) as $key) {
                 $this->s3->deleteObject(['Bucket' => $bucket, 'Key' => $key])->resolve();
             }
-            $this->s3->deleteBucket(['Bucket' => $bucket])->resolve();
+            $this->deleteBucket($bucket);
         }
         parent::tearDown();
+    }
+
+    private function deleteBucket(string $bucket): void
+    {
+        try {
+            $this->s3->deleteBucket(['Bucket' => $bucket])->resolve();
+        } catch (ClientException $error) {
+            // Even so the test server sometimes keeps a folder without objects, and then calls the bucket not empty. That
+            // says nothing about the package, and the server is thrown away. An object that is still there does.
+            if ($error->getAwsCode() !== 'BucketNotEmpty' || $this->objectKeys($bucket) !== []) {
+                throw $error;
+            }
+        }
     }
 
     protected static function endpoint(): string

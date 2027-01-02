@@ -30,6 +30,7 @@ export class Uploads {
 
 	constructor(
 		private readonly api: Api,
+		/** Called once for each folder that got files. */
 		private readonly onFinished: (folder: string, files: MediaFile[]) => void,
 	) {}
 
@@ -61,19 +62,16 @@ export class Uploads {
 	}
 
 	private async run(): Promise<void> {
-		const uploaded: MediaFile[] = [];
-		let folder = '';
+		const uploaded = new Map<string, MediaFile[]>();
 		for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
-			folder = next.folder;
 			this.current = next.file.name;
 			this.waiting = this.queue.length;
 			this.percent = 0;
 			try {
-				uploaded.push(
-					await this.api.upload(next.folder, next.file, (percent) => {
-						this.percent = percent;
-					}),
-				);
+				const file = await this.api.upload(next.folder, next.file, (percent) => {
+					this.percent = percent;
+				});
+				uploaded.set(next.folder, [...(uploaded.get(next.folder) ?? []), file]);
 				this.done++;
 			} catch (error) {
 				this.fail(next.file.name, error);
@@ -81,9 +79,7 @@ export class Uploads {
 		}
 
 		this.current = '';
-		if (uploaded.length > 0) {
-			this.onFinished(folder, uploaded);
-		}
+		uploaded.forEach((files, folder) => this.onFinished(folder, files));
 	}
 }
 

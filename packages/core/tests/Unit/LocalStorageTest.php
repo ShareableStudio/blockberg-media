@@ -20,6 +20,7 @@ use Blockberg\Media\Storage\Storage;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\MediaTestCase;
 use Blockberg\Media\Tests\Support\StorageCases;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** The cases of every storage, looked at on the disk too, and what only a real disk has. */
 final class LocalStorageTest extends MediaTestCase
@@ -135,5 +136,81 @@ final class LocalStorageTest extends MediaTestCase
         self::assertSame(3, $byName['a.txt']->size);
         self::assertSame(['b.txt'], $this->namesIn('sub'));
         self::assertSame('sub/b.txt', $this->storage()->list($this->storagePath('sub'))[0]->path->value);
+    }
+
+    /** What a write that was killed leaves, last touched so many seconds ago. */
+    private function seedLeftOver(string $path, int $age): void
+    {
+        $this->put($path, 'half a file');
+        touch($this->root . '/' . $path, time() - $age);
+    }
+
+    public function testAWriteRemovesTheTemporaryFilesOfAnEarlierDayInItsFolder(): void
+    {
+        $this->seedLeftOver('sub/.upload-' . str_repeat('0a', 12), 86400 + 60);
+        $this->seedLeftOver('sub/.upload-' . str_repeat('f9', 12), 30 * 86400);
+
+        $this->storage()->write($this->storagePath('sub/a.txt'), $this->streamOf('new'));
+
+        self::assertSame(['a.txt'], array_values(array_diff(scandir($this->root . '/sub'), ['.', '..'])));
+    }
+
+    public function testAWriteKeepsATemporaryFileThatMayStillBeInUse(): void
+    {
+        $this->seedLeftOver('.upload-' . str_repeat('0a', 12), 86400 - 60);
+
+        $this->storage()->write($this->storagePath('a.txt'), $this->streamOf('new'));
+
+        self::assertFileExists($this->root . '/.upload-' . str_repeat('0a', 12));
+    }
+
+    public static function otherOldFiles(): iterable
+    {
+        yield 'another hidden file' => ['.hidden'];
+        yield 'too short' => ['.upload-' . str_repeat('a', 23)];
+        yield 'too long' => ['.upload-' . str_repeat('a', 25)];
+        yield 'capital letters' => ['.upload-' . str_repeat('A', 24)];
+        yield 'no hex digits' => ['.upload-' . str_repeat('z', 24)];
+        yield 'with an extension' => ['.upload-' . str_repeat('a', 24) . '.txt'];
+        yield 'with a line break behind it' => ['.upload-' . str_repeat('a', 24) . "\n"];
+        yield 'not hidden' => ['upload-' . str_repeat('a', 24)];
+        yield 'in the folder above' => ['../.upload-' . str_repeat('a', 24)];
+        yield 'in another folder' => ['../other/.upload-' . str_repeat('a', 24)];
+        yield 'in a folder below' => ['deep/.upload-' . str_repeat('a', 24)];
+    }
+
+    #[DataProvider('otherOldFiles')]
+    public function testAWriteKeepsOtherOldFiles(string $name): void
+    {
+        mkdir($this->root . '/sub');
+        $this->seedLeftOver('sub/' . $name, 30 * 86400);
+
+        $this->storage()->write($this->storagePath('sub/a.txt'), $this->streamOf('new'));
+
+        self::assertSame('half a file', file_get_contents($this->root . '/sub/' . $name));
+    }
+
+    public function testAWriteKeepsAnOldFolderWithTheNameOfATemporaryFile(): void
+    {
+        $folder = '.upload-' . str_repeat('0a', 12);
+        $this->put($folder . '/inside.txt', 'x');
+        touch($this->root . '/' . $folder, time() - 30 * 86400);
+
+        $this->storage()->write($this->storagePath('a.txt'), $this->streamOf('new'));
+
+        self::assertFileExists($this->root . '/' . $folder . '/inside.txt');
+    }
+
+    public function testAWriteKeepsALinkWithTheNameOfATemporaryFileAndWhatItPointsAt(): void
+    {
+        $link = $this->root . '/.upload-' . str_repeat('0a', 12);
+        $this->put('old.txt', 'x', $this->outside);
+        touch($this->outside . '/old.txt', time() - 30 * 86400);
+        symlink($this->outside . '/old.txt', $link);
+
+        $this->storage()->write($this->storagePath('a.txt'), $this->streamOf('new'));
+
+        self::assertTrue(is_link($link));
+        self::assertFileExists($this->outside . '/old.txt');
     }
 }

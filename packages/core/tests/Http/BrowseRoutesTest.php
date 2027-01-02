@@ -319,6 +319,48 @@ final class BrowseRoutesTest extends MediaTestCase
         self::assertSame(['Ảnh đẹp.png'], $this->names($this->items(['search' => 'ẢNH'])));
     }
 
+    public static function spellings(): iterable
+    {
+        // The same letters: as one character each, and as a letter with its marks behind it.
+        $composed = "\u{1EA3}nh";
+        $decomposed = "a\u{0309}nh";
+        yield 'composed, for a decomposed name' => [$composed, $decomposed];
+        yield 'decomposed, for a composed name' => [$decomposed, $composed];
+        yield 'composed capitals, for a decomposed name' => ["\u{1EA2}NH", $decomposed];
+        yield 'decomposed capitals, for a composed name' => ["A\u{0309}NH", $composed];
+        yield 'composed, for decomposed capitals' => [$composed, "A\u{0309}NH"];
+        yield 'two marks on a letter' => ["\u{1EAD}p", "a\u{0323}\u{0302}p"];
+        yield 'two marks in another order' => ["a\u{0302}\u{0323}p", "\u{1EAD}p"];
+    }
+
+    #[DataProvider('spellings')]
+    public function testFindsANameWhoseLettersAreWrittenInAnotherWay(string $search, string $name): void
+    {
+        $this->put($name . ' 1.png', Images::png());
+        $this->put('sub/' . $name . ' 2.png', Images::png());
+        $this->put('sub/' . $name . '/other.txt', 'x');
+        $this->useLibrary();
+
+        $answer = $this->items(['search' => $search]);
+
+        self::assertEqualsCanonicalizing([$name . ' 1.png', $name . ' 2.png'], $this->names($answer));
+        self::assertSame([$name], array_column($answer['folders'], 'name'));
+    }
+
+    public function testDoesNotFindANameWithOtherMarks(): void
+    {
+        foreach (['anh', "a\u{0301}nh", "\u{1EA1}nh", "a\u{0303}nh"] as $name) {
+            $this->put($name . '.png', Images::png());
+            $this->put($name . '/x.txt', 'x');
+        }
+        $this->useLibrary();
+
+        $answer = $this->items(['search' => "\u{1EA3}nh"]);
+
+        self::assertSame([], $this->names($answer));
+        self::assertSame([], $answer['folders']);
+    }
+
     public function testASearchIsNotAPattern(): void
     {
         $this->put('a.b.png', Images::png());

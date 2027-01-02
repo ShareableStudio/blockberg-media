@@ -3,6 +3,20 @@
 All packages share one version. What changes for users is listed here; versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.3
+
+- With GD a large picture that doesn't fit into the memory is refused with a message; some ended the request without one. Many
+  that were refused get their thumbnail now
+- With GD an edited or smaller JPEG or PNG keeps its colour profile: photos of many phones looked dull
+- The search finds names with marks, such as "ảnh", that came from a Mac
+- A PNG that browsers show turned by its EXIF data is no longer saved lying on its side
+- A new file, or a copied or moved folder, no longer gets the alt texts of an earlier one that was deleted outside the library
+- On a disk that ignores case, as on Mac and Windows, `Ảnh` can be renamed to `ảnh`
+- Files uploaded to two folders in a row are each shown in their own, and nothing of a folder you left is chosen
+- Temporary files that an interrupted upload left behind are removed after a day
+- An upload from a web address follows a redirect that only changes the part behind "?"
+- New dependency: `symfony/polyfill-intl-normalizer`
+
 ## 1.1.2
 
 - On a narrow phone the title and the buttons at the top stay in one row

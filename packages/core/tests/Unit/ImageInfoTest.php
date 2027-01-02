@@ -121,6 +121,22 @@ final class ImageInfoTest extends TestCase
         self::assertSame($orientation, ImageInfo::orientation($content, $mime));
     }
 
+    public static function shownPictures(): iterable
+    {
+        yield 'jpeg' => [Jpeg::withSegments(Images::jpeg(8, 4), Jpeg::exif(6)), 'image/jpeg', 6];
+        yield 'png' => [Moving::turnedPng(8, 4, Jpeg::tiff(6)), 'image/png', 6];
+        yield 'png that says so behind the pixels' => [Moving::turnedPng(8, 4, Jpeg::tiff(6), true), 'image/png', 1];
+        yield 'png without exif' => [Images::png(), 'image/png', 1];
+        yield 'webp' => [Moving::turnedWebp(8, 4, Jpeg::tiff(6)), 'image/webp', 1];
+        yield 'gif' => [Images::gif(), 'image/gif', 1];
+    }
+
+    #[DataProvider('shownPictures')]
+    public function testKnowsHowBrowsersTurnAPicture(string $content, string $mime, int $orientation): void
+    {
+        self::assertSame($orientation, ImageInfo::shownOrientation($content, $mime));
+    }
+
     public static function chunkedPictures(): iterable
     {
         yield 'png' => [Moving::png(3, 3, 'hello'), 'image/png'];

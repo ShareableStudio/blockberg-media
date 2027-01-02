@@ -35,8 +35,8 @@ as people see it, also when the phone was turned.
 
 - It applies to uploads, also from a web address. Files that are there already stay as they are, and no picture is made
   larger
-- JPEG, PNG, GIF and WebP. Moving pictures, SVG, AVIF, BMP, PNG and WebP files that say in EXIF how they are turned, and
-  pictures the server has not enough memory for are stored unchanged
+- JPEG, PNG, GIF and WebP. Moving pictures, SVG, AVIF, BMP, WebP files that say in EXIF how they are turned (browsers don't
+  turn them), and pictures the server has not enough memory for are stored unchanged
 - So is a picture that would need more bytes when it is smaller, as some drawings with few colours do
 - `maxPixels` and `maxBytes` count for the file that is sent: a picture above them is refused, not made smaller
 - The original is not kept. Imagick keeps the colour profile, GD does not

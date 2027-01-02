@@ -45,6 +45,7 @@ final class GdDriver implements ImageDriver
 
         $content = (string) file_get_contents($source);
         $orientation = ImageInfo::shownOrientation($content, $sourceMime);
+        $profile = $sourceMime === $targetMime ? ColourProfile::of($content, $sourceMime) : '';
         unset($content);
 
         $size = @getimagesize($source);
@@ -67,6 +68,10 @@ final class GdDriver implements ImageDriver
         };
 
         unset($image);
+        if ($written && $profile !== '') {
+            $result = ColourProfile::put((string) file_get_contents($target), $targetMime, $profile);
+            $written = file_put_contents($target, $result) === strlen($result);
+        }
         if (!$written) {
             throw new ImageException('The picture could not be saved.');
         }

@@ -39,7 +39,7 @@ as people see it, also when the phone was turned.
   turn them), and pictures the server has not enough memory for are stored unchanged
 - So is a picture that would need more bytes when it is smaller, as some drawings with few colours do
 - `maxPixels` and `maxBytes` count for the file that is sent: a picture above them is refused, not made smaller
-- The original is not kept. Imagick keeps the colour profile, GD does not
+- The original is not kept. Imagick keeps the colour profile, GD only that of a JPEG or PNG in RGB
 
 ## Write one
 

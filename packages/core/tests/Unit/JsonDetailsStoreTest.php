@@ -197,6 +197,52 @@ final class JsonDetailsStoreTest extends MediaTestCase
         self::assertSame('One', $this->alt('album/one.png'));
     }
 
+    public function testAMovedFolderDoesNotGetTheTextsAnEarlierFolderLeft(): void
+    {
+        $this->set('trip/old.png', 'Left over');
+        $this->set('trip/one.png', 'Left over');
+        $this->set('trip/deep/old.png', 'Left over');
+        $this->set('album/one.png', 'One');
+
+        $this->store->move($this->path('album'), $this->path('trip'));
+
+        self::assertSame('One', $this->alt('trip/one.png'));
+        self::assertSame('', $this->alt('trip/old.png'));
+        self::assertSame('', $this->alt('trip/deep/old.png'));
+    }
+
+    public function testAMovedFolderWithoutTextsDoesNotGetThoseAnEarlierFolderLeft(): void
+    {
+        $this->set('trip/old.png', 'Left over');
+
+        $this->store->move($this->path('album'), $this->path('trip'));
+
+        self::assertSame('', $this->alt('trip/old.png'));
+    }
+
+    public function testACopiedFolderDoesNotGetTheTextsAnEarlierFolderLeft(): void
+    {
+        $this->set('album-2/old.png', 'Left over');
+        $this->set('album-2/deep/old.png', 'Left over');
+        $this->set('album/one.png', 'One');
+
+        $this->store->copy($this->path('album'), $this->path('album-2'));
+
+        self::assertSame('One', $this->alt('album-2/one.png'));
+        self::assertSame('', $this->alt('album-2/old.png'));
+        self::assertSame('', $this->alt('album-2/deep/old.png'));
+        self::assertSame('One', $this->alt('album/one.png'));
+    }
+
+    public function testACopiedFolderWithoutTextsDoesNotGetThoseAnEarlierFolderLeft(): void
+    {
+        $this->set('album-2/old.png', 'Left over');
+
+        $this->store->copy($this->path('album'), $this->path('album-2'));
+
+        self::assertSame('', $this->alt('album-2/old.png'));
+    }
+
     public function testDeletesTheDetailsOfAFile(): void
     {
         $this->set('a.png', 'A');

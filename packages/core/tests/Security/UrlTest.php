@@ -15,6 +15,7 @@ namespace Blockberg\Media\Tests\Security;
 
 use Blockberg\Media\Access\CallbackAccess;
 use Blockberg\Media\Action\Upload\UploadFromUrl;
+use Blockberg\Media\Details\Details;
 use Blockberg\Media\Exception\DisabledException;
 use Blockberg\Media\Exception\FileTypeException;
 use Blockberg\Media\Exception\UrlRefusedException;
@@ -539,5 +540,19 @@ final class UrlTest extends MediaTestCase
         } finally {
             self::assertSame($before, $this->snapshot());
         }
+    }
+
+    public function testAFileFromAnAddressDoesNotGetTheTextsOfADeletedFileWithItsName(): void
+    {
+        $fetcher = new FakeFetcher([['status' => 200, 'body' => Images::png()]]);
+        $details = $this->services()->details;
+        $details->set(StoragePath::from('cat.png'), new Details('Old cat', 'Long gone'));
+        $details->set(StoragePath::from('dog.png'), new Details('A dog'));
+
+        $file = $this->runUpload($fetcher, 'http://example.com/pics/cat.png');
+
+        self::assertSame(['cat.png', '', ''], [$file['id'], $file['alt'], $file['caption']]);
+        self::assertEquals(new Details(), $details->get(StoragePath::from('cat.png')));
+        self::assertEquals(new Details('A dog'), $details->get(StoragePath::from('dog.png')));
     }
 }

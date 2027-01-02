@@ -205,15 +205,22 @@ export class Library {
 	}
 
 	async editImage(file: MediaFile, change: ImageChange, confirmed = false): Promise<void> {
+		const { folder } = this;
 		const edited = await this.api.editImage(file.id, change, confirmed);
 		await this.load();
-		this.chooseChanged(file, edited);
+		if (this.folder === folder) {
+			this.chooseChanged(file, edited);
+		}
 	}
 
 	/** After an upload: shown at once, and chosen, since that is why it was uploaded. */
 	async show(files: MediaFile[]): Promise<void> {
+		const { folder } = this;
 		await this.load();
-		this.chosen = files;
+		// Meanwhile the user may have opened another folder, where these files are not.
+		if (this.folder === folder) {
+			this.chosen = files;
+		}
 	}
 
 	/** The file that was worked on, unless several others are chosen: that choice is not to be lost. */

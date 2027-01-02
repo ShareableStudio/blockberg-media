@@ -18,9 +18,6 @@ use Blockberg\Media\Exception\ImageException;
 
 final class GdDriver implements ImageDriver
 {
-    /** What GD needs for a pixel, with some room. */
-    private const BYTES_PER_PIXEL = 5;
-
     public static function isAvailable(): bool
     {
         return extension_loaded('gd');
@@ -46,9 +43,17 @@ final class GdDriver implements ImageDriver
             throw new ImageException('This kind of picture can\'t be changed on this server.');
         }
 
-        $image = $this->load($source, $sourceMime);
-        $image = $this->turnUpright($image, ImageInfo::shownOrientation((string) file_get_contents($source), $sourceMime));
+        $content = (string) file_get_contents($source);
+        $orientation = ImageInfo::shownOrientation($content, $sourceMime);
+        unset($content);
 
+        $size = @getimagesize($source);
+        if ($size === false) {
+            throw new ImageException('The picture can\'t be read.');
+        }
+        $this->checkMemory(GdMemory::needed($size[0], $size[1], $orientation, $sourceMime, $targetMime, $edit));
+
+        $image = $this->turnUpright($this->load($source, $sourceMime), $orientation);
         $image = $this->rotate($image, $edit->rotate);
         $this->flip($image, $edit->flipHorizontal, $edit->flipVertical);
         $image = $this->cropAndResize($image, $edit);
@@ -61,6 +66,7 @@ final class GdDriver implements ImageDriver
             default => false,
         };
 
+        unset($image);
         if (!$written) {
             throw new ImageException('The picture could not be saved.');
         }
@@ -68,14 +74,6 @@ final class GdDriver implements ImageDriver
 
     private function load(string $file, string $mime): \GdImage
     {
-        $size = @getimagesize($file);
-        if ($size === false) {
-            throw new ImageException('The picture can\'t be read.');
-        }
-        // The picture and the turned or smaller copy are in memory together. Running out would end the request
-        // without an answer.
-        $this->checkMemory($size[0] * $size[1] * self::BYTES_PER_PIXEL * 2);
-
         $image = match ($mime) {
             'image/jpeg' => @imagecreatefromjpeg($file),
             'image/png' => @imagecreatefrompng($file),
@@ -190,7 +188,8 @@ final class GdDriver implements ImageDriver
     private function onWhite(\GdImage $image): \GdImage
     {
         $result = $this->blank(imagesx($image), imagesy($image));
-        imagefill($result, 0, 0, (int) imagecolorallocate($result, 255, 255, 255));
+        // Not imagefill(), which needs as much memory again.
+        imagefilledrectangle($result, 0, 0, imagesx($image) - 1, imagesy($image) - 1, (int) imagecolorallocate($result, 255, 255, 255));
         imagealphablending($result, true);
         imagecopy($result, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
 
@@ -212,7 +211,9 @@ final class GdDriver implements ImageDriver
     private function checkMemory(int $needed): void
     {
         $limit = ini_parse_quantity((string) ini_get('memory_limit'));
-        if ($limit > 0 && memory_get_usage() + $needed > $limit) {
+        // The limit counts what PHP took from the system, which is more than what is in use.
+        gc_mem_caches();
+        if ($limit > 0 && memory_get_usage(true) + $needed > $limit) {
             throw new FileTooLargeException('The picture is too large for the memory of this server.');
         }
     }

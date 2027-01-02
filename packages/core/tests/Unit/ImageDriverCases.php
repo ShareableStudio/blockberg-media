@@ -295,6 +295,17 @@ abstract class ImageDriverCases extends MediaTestCase
         self::assertGreaterThanOrEqual(240, min($red, $green, $blue));
     }
 
+    public function testPutsEveryClearPixelOnWhiteAndLeavesTheOthersWhenItBecomesAJpeg(): void
+    {
+        $result = $this->edit(Images::halfTransparentPng(80, 40), 'image/png', new ImageEdit(), 'image/jpeg');
+
+        foreach ([[0, 0], [30, 0], [0, 39], [30, 39], [15, 20]] as [$x, $y]) {
+            self::assertGreaterThanOrEqual(250, min(array_slice(Images::pixel($result, $x, $y), 0, 3)), "The pixel $x, $y is not white.");
+        }
+        self::assertSame('G', Images::colorAt($result, 79, 0));
+        self::assertSame('G', Images::colorAt($result, 60, 39));
+    }
+
     public function testKeepsAGifAsAGifAndAWebpAsAWebp(): void
     {
         $gif = $this->edit(Images::gif(8, 4), 'image/gif', new ImageEdit(flipHorizontal: true), 'image/gif');

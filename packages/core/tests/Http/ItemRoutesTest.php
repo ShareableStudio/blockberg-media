@@ -165,6 +165,29 @@ final class ItemRoutesTest extends MediaTestCase
         self::assertContains('Cat.png', scandir($this->root));
     }
 
+    public static function namesInTwoCases(): iterable
+    {
+        yield 'plain letters' => ['Cat.png', 'cat.png'];
+        yield 'letters with marks' => ['Ảnh.png', 'ảnh.png'];
+    }
+
+    #[DataProvider('namesInTwoCases')]
+    public function testRenameNeverReplacesAnotherFileWhoseNameDiffersOnlyInCase(string $name, string $other): void
+    {
+        $this->put($name, Images::png(4, 4));
+        if (file_exists($this->root . '/' . $other)) {
+            self::markTestSkipped('This disk takes upper case and lower case for the same.');
+        }
+        $this->put($other, Images::png(5, 5));
+        $this->useLibrary();
+
+        $response = $this->send(Requests::post('rename', ['path' => $name, 'name' => $other]));
+
+        $this->assertError($response, 409, 'conflict');
+        self::assertSame(Images::png(4, 4), file_get_contents($this->root . '/' . $name));
+        self::assertSame(Images::png(5, 5), file_get_contents($this->root . '/' . $other));
+    }
+
     public function testRenameErrors(): void
     {
         $this->seedStandard();

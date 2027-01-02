@@ -80,6 +80,36 @@ final class PrivateFilesTest extends MediaTestCase
         self::assertNull((new PrivateFiles(''))->read('texts', StoragePath::from('cat.jpg'), 'data.json'));
     }
 
+    public static function caseOnlyMoves(): iterable
+    {
+        yield 'plain letters' => ['album', 'Album'];
+        yield 'letters with marks' => ['ảnh', 'Ảnh'];
+    }
+
+    /** There they are two folders, and the older one is not to stop the move or to mix with what is moved. */
+    #[DataProvider('caseOnlyMoves')]
+    public function testAMoveThatChangesOnlyTheCaseReplacesTheOtherFolderOnADiskThatTellsCaseApart(string $from, string $to): void
+    {
+        $this->skipOnADiskThatIgnoresCase();
+        $this->writeData($from . '/one.jpg', 'moved');
+        $this->writeData($to . '/one.jpg', 'left over');
+        $this->writeData($to . '/old.jpg', 'left over');
+
+        $this->dataStorage()->move('texts', StoragePath::from($from), StoragePath::from($to));
+
+        self::assertSame('moved', $this->readData($to . '/one.jpg'));
+        self::assertNull($this->readData($to . '/old.jpg'));
+        self::assertNull($this->readData($from . '/one.jpg'));
+    }
+
+    private function skipOnADiskThatIgnoresCase(): void
+    {
+        file_put_contents($this->base . '/probe', 'x');
+        if (file_exists($this->base . '/PROBE')) {
+            self::markTestSkipped('This disk takes upper case and lower case for the same.');
+        }
+    }
+
     public function testLockedRunsTheWorkOnceAndGivesItsResult(): void
     {
         $files = new PrivateFiles($this->base . '/data');

@@ -151,7 +151,7 @@ final class LocalStorage implements Storage
 
         $target = $this->target($to);
         // On a disk that ignores case, `cat.jpg` and `Cat.jpg` are the same file, and changing the case is fine.
-        $sameFile = file_exists($target) && strcasecmp($from->value, $to->value) === 0
+        $sameFile = file_exists($target) && $from->equalsIgnoringCase($to)
             && fileinode($source) !== 0 && fileinode($source) === fileinode($target);
 
         if ($sameFile || is_dir($source)) {

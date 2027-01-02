@@ -14,7 +14,10 @@ declare(strict_types=1);
 namespace Blockberg\Media\Tests\Security;
 
 use Blockberg\Media\Access\Permission;
+use Blockberg\Media\Details\Details;
+use Blockberg\Media\Details\JsonDetailsStore;
 use Blockberg\Media\Storage\LocalStorage;
+use Blockberg\Media\Storage\PrivateFiles;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\MediaTestCase;
@@ -367,6 +370,58 @@ final class CaseInsensitiveDiskTest extends MediaTestCase
         self::assertNotNull($this->storage->info($this->path($composed)));
         self::assertNull($this->storage->info($this->path($decomposed)));
         self::assertTrue($this->storage->isTaken($this->path($decomposed)));
+    }
+
+    // ---- the texts of the files
+
+    public static function caseOnlyRenames(): iterable
+    {
+        yield 'plain letters' => ['album', 'Album'];
+        yield 'letters with marks' => ['Ảnh', 'ảnh'];
+    }
+
+    /** Where both names are one folder, clearing the new name first would clear the texts that are moved. */
+    #[DataProvider('caseOnlyRenames')]
+    public function testRenamingOnlyTheCaseOfAFolderKeepsTheTextsOfItsFiles(string $from, string $to): void
+    {
+        $store = new JsonDetailsStore(new PrivateFiles($this->base . '/data'));
+        $store->set($this->path($from . '/one.png'), new Details('One'));
+
+        $store->move($this->path($from), $this->path($to));
+
+        self::assertSame('One', $store->get($this->path($to . '/one.png'))->alt);
+    }
+
+    public function testRenamingOnlyTheCaseOfAFileWithMarksThroughTheApiKeepsItsTexts(): void
+    {
+        $this->skipUnlessACaseOnlyRenameWorks();
+        $this->put('Ảnh.png', Images::png());
+        $this->useLibrary();
+        $this->send(Requests::post('details', ['path' => 'Ảnh.png', 'alt' => 'One', 'caption' => 'On a sofa']));
+
+        $response = $this->send(Requests::post('rename', ['path' => 'Ảnh.png', 'name' => 'ảnh.png']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertContains('ảnh.png', $this->names());
+        self::assertNotContains('Ảnh.png', $this->names());
+        $file = $this->decode($response);
+        self::assertSame(['ảnh.png', 'One', 'On a sofa'], [$file['id'], $file['alt'], $file['caption']]);
+    }
+
+    public function testRenamingOnlyTheCaseOfAFolderWithMarksThroughTheApiKeepsTheTextsInIt(): void
+    {
+        $this->skipUnlessACaseOnlyRenameWorks();
+        $this->put('Ảnh/one.png', Images::png());
+        $this->useLibrary();
+        $this->send(Requests::post('details', ['path' => 'Ảnh/one.png', 'alt' => 'One', 'caption' => '']));
+
+        $response = $this->send(Requests::post('rename', ['path' => 'Ảnh', 'name' => 'ảnh']));
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertContains('ảnh', $this->names());
+        self::assertNotContains('Ảnh', $this->names());
+        $files = $this->decode($this->send(Requests::get('items', ['folder' => 'ảnh'])))['files'];
+        self::assertSame([['ảnh/one.png', 'One']], array_map(static fn (array $file): array => [$file['id'], $file['alt']], $files));
     }
 
     /** @return list<string> */

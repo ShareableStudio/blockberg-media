@@ -368,6 +368,36 @@ final class UrlTest extends MediaTestCase
         self::assertSame('https://example.com/a/b/next.png', $fetcher->requests[1]->url);
     }
 
+    public static function relativeRedirects(): iterable
+    {
+        yield 'other values for the same page' => ['?size=large', 'https://example.com/a/b/photo.php?size=large'];
+        yield 'values with an address in them' => ['?next=/c/d.png', 'https://example.com/a/b/photo.php?next=/c/d.png'];
+        yield 'a file beside it' => ['next.png', 'https://example.com/a/b/next.png'];
+        yield 'a file beside it, with values' => ['next.png?size=large', 'https://example.com/a/b/next.png?size=large'];
+        yield 'a folder below' => ['c/next.png', 'https://example.com/a/b/c/next.png'];
+        yield 'a path from the top' => ['/c/next.png', 'https://example.com/c/next.png'];
+        yield 'another host' => ['//cdn.example.org/next.png', 'https://cdn.example.org/next.png'];
+    }
+
+    #[DataProvider('relativeRedirects')]
+    public function testFollowsARedirectFromAPageWithValues(string $location, string $expected): void
+    {
+        $fetcher = new FakeFetcher([['status' => 302, 'location' => $location], ['status' => 200, 'body' => 'PIXELS']]);
+
+        $this->download($fetcher)->fetch('https://example.com/a/b/photo.php?size=small&from=/x/y', 1000);
+
+        self::assertSame($expected, $fetcher->requests[1]->url);
+    }
+
+    public function testFollowsARedirectToOtherValuesOfTheFirstPage(): void
+    {
+        $fetcher = new FakeFetcher([['status' => 302, 'location' => '?size=large'], ['status' => 200, 'body' => 'PIXELS']]);
+
+        $this->download($fetcher)->fetch('http://example.com', 1000);
+
+        self::assertSame('http://example.com/?size=large', $fetcher->requests[1]->url);
+    }
+
     public function testFollowsARedirectToAnotherPublicHostAndChecksItAgain(): void
     {
         $fetcher = new FakeFetcher([

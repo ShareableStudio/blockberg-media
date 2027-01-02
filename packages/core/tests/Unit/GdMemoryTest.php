@@ -81,6 +81,10 @@ final class GdMemoryTest extends MediaTestCase
 
     private function assertNeedsNoMoreThanExpected(string $format, string $target, ImageEdit $edit, int $orientation = 1): void
     {
+        if (GD_BUNDLED !== 1) {
+            self::markTestSkipped('This GD uses the libgd of the system, whose memory PHP does not count, so there is nothing to measure.');
+        }
+
         $this->seed($format, 1030, 700, $orientation);
         $driver = new GdDriver();
         $source = 'image/' . $format;

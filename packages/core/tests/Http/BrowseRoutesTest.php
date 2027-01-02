@@ -16,6 +16,7 @@ namespace Blockberg\Media\Tests\Http;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\Jpeg;
 use Blockberg\Media\Tests\Support\MediaTestCase;
+use Blockberg\Media\Tests\Support\Moving;
 use Blockberg\Media\Tests\Support\Requests;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -166,6 +167,27 @@ final class BrowseRoutesTest extends MediaTestCase
         $file = $this->items()['files'][0];
 
         self::assertSame([8, 16], [$file['width'], $file['height']]);
+    }
+
+    public static function picturesWithExif(): iterable
+    {
+        yield 'png, turned by browsers' => ['a.png', Moving::turnedPng(80, 40, Jpeg::tiff(6)), [40, 80], 'BR/YG'];
+        yield 'png that says so behind the pixels' => ['a.png', Moving::turnedPng(80, 40, Jpeg::tiff(6), true), [80, 40], 'RG/BY'];
+        yield 'webp' => ['a.webp', Moving::turnedWebp(80, 40, Jpeg::tiff(6)), [80, 40], 'RG/BY'];
+    }
+
+    #[DataProvider('picturesWithExif')]
+    public function testTheSizeAndTheThumbnailAreThoseThatBrowsersShow(string $name, string $content, array $size, string $layout): void
+    {
+        $this->put($name, $content);
+        $this->useLibrary();
+
+        $file = $this->items()['files'][0];
+        $thumbnail = (string) $this->send(Requests::get('thumbnail', ['path' => $name, 'size' => '160']))->getBody();
+
+        self::assertSame($size, [$file['width'], $file['height']]);
+        self::assertSame($size, Images::size($thumbnail));
+        self::assertSame($layout, Images::layout($thumbnail));
     }
 
     public function testAMissingFolderIsNotFoundAndAFileIsNotAFolder(): void

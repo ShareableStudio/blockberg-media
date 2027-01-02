@@ -17,10 +17,12 @@ use Blockberg\Media\Exception\ImageException;
 use Blockberg\Media\Image\Box;
 use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Image\ImageEdit;
+use Blockberg\Media\Image\ImageInfo;
 use Blockberg\Media\Image\JpegMetadata;
 use Blockberg\Media\Tests\Support\Images;
 use Blockberg\Media\Tests\Support\Jpeg;
 use Blockberg\Media\Tests\Support\MediaTestCase;
+use Blockberg\Media\Tests\Support\Moving;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** The same cases for every driver: the pictures that come out must be the same whichever one a server has. */
@@ -109,6 +111,40 @@ abstract class ImageDriverCases extends MediaTestCase
         $result = $this->edit($source, 'image/jpeg', new ImageEdit(), 'image/jpeg');
 
         self::assertSame(1, JpegMetadata::orientation($result));
+    }
+
+    #[DataProvider('orientations')]
+    public function testShowsAPngUprightThatSaysHowItIsTurnedBeforeThePixels(int $orientation, string $layout, int $width, int $height): void
+    {
+        $result = $this->edit(Moving::turnedPng(80, 40, Jpeg::tiff($orientation)), 'image/png', new ImageEdit());
+
+        self::assertSame([$width, $height], Images::size($result));
+        self::assertSame($layout, Images::layout($result));
+        self::assertSame(1, ImageInfo::orientation($result, 'image/png'), 'It would be turned once more.');
+    }
+
+    public function testTurnsSuchAPngUprightBeforeTheEdit(): void
+    {
+        // Upright it is BR/YG, 40 wide and 80 high; the box is the quarter at the top right.
+        $result = $this->edit(Moving::turnedPng(80, 40, Jpeg::tiff(6)), 'image/png', new ImageEdit(crop: new Box(20, 0, 20, 40)));
+
+        self::assertSame([20, 40], Images::size($result));
+        self::assertSame('R', Images::colorAt($result, 10, 20));
+    }
+
+    public static function notTurnedByBrowsers(): iterable
+    {
+        yield 'png that says so behind the pixels' => [Moving::turnedPng(80, 40, Jpeg::tiff(6), true), 'image/png'];
+        yield 'webp' => [Moving::turnedWebp(80, 40, Jpeg::tiff(6)), 'image/webp'];
+    }
+
+    #[DataProvider('notTurnedByBrowsers')]
+    public function testDoesNotTurnAPictureThatBrowsersShowAsItIs(string $content, string $mime): void
+    {
+        $result = $this->edit($content, $mime, new ImageEdit());
+
+        self::assertSame([80, 40], Images::size($result));
+        self::assertSame('RG/BY', Images::layout($result));
     }
 
     public static function rotations(): iterable

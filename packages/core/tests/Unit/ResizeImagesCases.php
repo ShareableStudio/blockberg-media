@@ -126,6 +126,25 @@ abstract class ResizeImagesCases extends MediaTestCase
         self::assertStringNotContainsString('Exif', $changed->content, 'It would be turned once more.');
     }
 
+    #[DataProvider('photos')]
+    public function testMeasuresATurnedPngAsPeopleSeeIt(int $orientation, int $width, int $height, ?array $expected): void
+    {
+        $changed = $this->change(Images::heavy(Moving::turnedPng(80, 40, Jpeg::tiff($orientation))), 'image/png', $width, $height);
+
+        self::assertSame($expected, $changed === null ? null : Images::size($changed->content));
+    }
+
+    #[DataProvider('turned')]
+    public function testASmallerPngStandsUprightByItself(int $orientation, string $layout): void
+    {
+        $changed = $this->change(Images::heavy(Moving::turnedPng(80, 40, Jpeg::tiff($orientation))), 'image/png', 80, 40);
+
+        self::assertNotNull($changed);
+        self::assertSame([20, 40], Images::size($changed->content));
+        self::assertSame($layout, Images::layout($changed->content));
+        self::assertStringNotContainsString('eXIf', $changed->content, 'It would be turned once more.');
+    }
+
     public static function movingPictures(): iterable
     {
         yield 'gif' => [Moving::gif(80, 40), 'image/gif'];
@@ -168,13 +187,13 @@ abstract class ResizeImagesCases extends MediaTestCase
 
     public static function turnedPictures(): iterable
     {
-        yield 'png' => [Moving::turnedPng(80, 40, Jpeg::tiff(6)), 'image/png'];
+        yield 'png that says so behind the pixels' => [Moving::turnedPng(80, 40, Jpeg::tiff(6), true), 'image/png'];
         yield 'webp' => [Moving::turnedWebp(80, 40, Jpeg::tiff(6)), 'image/webp'];
     }
 
-    /** The drivers would leave out the EXIF without turning the pixels, so the picture would lie on its side. */
+    /** Some programs turn it, browsers and the drivers don't. Made smaller it would lose its EXIF, and look different there. */
     #[DataProvider('turnedPictures')]
-    public function testLeavesAPngOrWebpAloneThatIsTurnedByItsExif(string $content, string $mime): void
+    public function testLeavesAPictureAloneThatOnlySomeProgramsTurn(string $content, string $mime): void
     {
         $driver = new WatchedDriver($this->driver());
 

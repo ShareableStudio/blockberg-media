@@ -60,7 +60,7 @@ final class Moving
     /** @param string $text a text chunk in front of everything that moves; none when empty */
     public static function png(int $width, int $height, string $text = ''): string
     {
-        [$header, $data] = self::partsOfPng($width, $height);
+        [$header, $data] = self::partsOfPng(Images::png($width, $height));
         $control = static fn (int $number): string => pack('N5n2C2', $number, $width, $height, 0, 0, 1, 10, 0, 0);
 
         return $header . self::text($text)
@@ -70,7 +70,7 @@ final class Moving
 
     public static function stillPng(int $width, int $height, string $text = ''): string
     {
-        [$header, $data] = self::partsOfPng($width, $height);
+        [$header, $data] = self::partsOfPng(Images::png($width, $height));
 
         return $header . self::text($text) . self::chunk('IDAT', $data) . self::chunk('IEND', '');
     }
@@ -100,26 +100,27 @@ final class Moving
         );
     }
 
-    /** A still PNG that says in EXIF how it is turned. */
-    public static function turnedPng(int $width, int $height, string $exif): string
+    /** A still PNG of four quarters that says in EXIF how it is turned: in front of the pixels, where browsers look, or behind. */
+    public static function turnedPng(int $width, int $height, string $exif, bool $behind = false): string
     {
-        [$header, $data] = self::partsOfPng($width, $height);
+        [$header, $data] = self::partsOfPng(Images::quarters($width, $height));
+        $pixels = self::chunk('IDAT', $data);
+        $turned = self::chunk('eXIf', $exif);
 
-        return $header . self::chunk('eXIf', $exif) . self::chunk('IDAT', $data) . self::chunk('IEND', '');
+        return $header . ($behind ? $pixels . $turned : $turned . $pixels) . self::chunk('IEND', '');
     }
 
-    /** A still WebP that says in EXIF, behind the pixels, how it is turned. */
+    /** A still WebP of four quarters that says in EXIF, behind the pixels, how it is turned. */
     public static function turnedWebp(int $width, int $height, string $exif): string
     {
         $size = substr(pack('V', $width - 1), 0, 3) . substr(pack('V', $height - 1), 0, 3);
 
-        return self::riff(self::part('VP8X', "\x08\0\0\0" . $size) . substr(Images::webp($width, $height), 12) . self::part('EXIF', $exif));
+        return self::riff(self::part('VP8X', "\x08\0\0\0" . $size) . substr(Images::quarters($width, $height, 'webp'), 12) . self::part('EXIF', $exif));
     }
 
     /** @return array{0: string, 1: string} the signature with the header, and the pixels */
-    private static function partsOfPng(int $width, int $height): array
+    private static function partsOfPng(string $png): array
     {
-        $png = Images::png($width, $height);
         $data = '';
         for ($at = 8; $at < strlen($png); $at += 12 + $length) {
             $length = unpack('N', $png, $at)[1];

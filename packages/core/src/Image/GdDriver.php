@@ -47,9 +47,7 @@ final class GdDriver implements ImageDriver
         }
 
         $image = $this->load($source, $sourceMime);
-        if ($sourceMime === 'image/jpeg') {
-            $image = $this->turnUpright($image, JpegMetadata::orientation((string) file_get_contents($source)));
-        }
+        $image = $this->turnUpright($image, ImageInfo::shownOrientation((string) file_get_contents($source), $sourceMime));
 
         $image = $this->rotate($image, $edit->rotate);
         $this->flip($image, $edit->flipHorizontal, $edit->flipVertical);

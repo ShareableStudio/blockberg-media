@@ -224,4 +224,35 @@ final class UploadRoutesTest extends MediaTestCase
 
         $this->assertError($response, 422, 'invalid_path');
     }
+
+    public function testAnUploadDoesNotGetTheTextsOfADeletedFileWithItsName(): void
+    {
+        $this->put('cat.png', Images::png());
+        $this->put('dog.png', Images::png());
+        $this->useLibrary();
+        foreach (['cat.png' => 'Old cat', 'dog.png' => 'A dog'] as $path => $alt) {
+            $this->send(Requests::post('details', ['path' => $path, 'alt' => $alt, 'caption' => 'On a sofa']));
+        }
+        unlink($this->root . '/cat.png');
+
+        $file = $this->decode($this->send(Requests::upload('', 'cat.png', Images::png(6, 6))));
+
+        self::assertSame(['cat.png', '', ''], [$file['id'], $file['alt'], $file['caption']]);
+        $listed = array_column($this->decode($this->send(Requests::get('items', ['folder' => ''])))['files'], null, 'id');
+        self::assertSame(['', ''], [$listed['cat.png']['alt'], $listed['cat.png']['caption']]);
+        self::assertSame(['A dog', 'On a sofa'], [$listed['dog.png']['alt'], $listed['dog.png']['caption']]);
+    }
+
+    public function testAnUploadBesideAFileOfItsNameLeavesTheTextsOfThatFile(): void
+    {
+        $this->put('cat.png', Images::png());
+        $this->useLibrary();
+        $this->send(Requests::post('details', ['path' => 'cat.png', 'alt' => 'A cat', 'caption' => '']));
+
+        $file = $this->decode($this->send(Requests::upload('', 'cat.png', Images::png(6, 6))));
+
+        self::assertSame(['cat-2.png', ''], [$file['id'], $file['alt']]);
+        $listed = array_column($this->decode($this->send(Requests::get('items', ['folder' => ''])))['files'], 'alt', 'id');
+        self::assertSame('A cat', $listed['cat.png']);
+    }
 }

@@ -91,6 +91,20 @@ final class DamagedDetailsTest extends MediaTestCase
         }
     }
 
+    public function testAnUploadWithDamagedDetailsFailsBeforeAnythingIsStored(): void
+    {
+        $this->prepare('.blockberg/details/sub/.details.json');
+        $before = $this->mediaFiles();
+
+        try {
+            $this->send(Requests::upload('sub', 'new.png', Images::png()));
+            self::fail('The upload went on with damaged details.');
+        } catch (StorageException) {
+            self::assertSame($before, $this->mediaFiles());
+            self::assertSame(self::DAMAGED, file_get_contents($this->root . '/.blockberg/details/sub/.details.json'));
+        }
+    }
+
     public function testReadingCreatesNothingInTheMediaFolder(): void
     {
         $this->seedStandard();

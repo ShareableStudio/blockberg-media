@@ -751,6 +751,26 @@ describe('changes', () => {
 		expect(ids(files.chosen)).toEqual(['new.png']);
 		expect(ids(files.files)).toEqual(['new.png', 'a.png']);
 	});
+
+	it.each([
+		['uploaded files', (files: Library) => files.show([file('new.png')])],
+		['an edited picture', (files: Library) => files.editImage(file('a.png'), TURN)],
+	])('does not choose %s when another folder was opened while the list was read', async (_name, act) => {
+		const files = await shown();
+		files.chosen = [];
+		const late = deferred<FolderPage>();
+		api.items.mockReturnValueOnce(late.promise).mockResolvedValueOnce(page([file('b/c.png')], { folder: 'b' }));
+
+		const acting = act(files);
+		await vi.waitFor(() => expect(lastItems()).toMatchObject({ folder: '' }));
+		await files.open('b');
+		late.resolve(page([file('new.png'), file('a.png')]));
+		await acting;
+
+		expect(files.folder).toBe('b');
+		expect(files.chosen).toEqual([]);
+		expect(ids(files.files)).toEqual(['b/c.png']);
+	});
 });
 
 describe('changing the open folder, or one above it', () => {

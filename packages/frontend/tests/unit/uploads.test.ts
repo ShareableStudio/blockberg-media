@@ -152,14 +152,30 @@ describe('Uploads', () => {
 		expect(finished).toHaveBeenLastCalledWith('b', [file('2.png')]);
 	});
 
-	it('tells the folder of the last file when it is finished', async () => {
+	it('tells each folder once, with its own files, when it is finished', async () => {
 		const { uploads, finished } = setup(async (folder, sent) => file(`${folder}/${sent.name}`));
-		const running = uploads.add('a', [named('1.png')]);
-		const more = uploads.add('b', [named('2.png')]);
 
-		await Promise.all([running, more]);
+		await Promise.all([uploads.add('a', [named('1.png')]), uploads.add('b', [named('2.png')]), uploads.add('a', [named('3.png')])]);
 
-		expect(finished).toHaveBeenCalledWith('b', expect.any(Array));
+		expect(finished.mock.calls).toEqual([
+			['a', [file('a/1.png'), file('a/3.png')]],
+			['b', [file('b/2.png')]],
+		]);
+	});
+
+	it('tells nothing of a folder whose files all failed', async () => {
+		const { uploads, finished } = setup(async (folder, sent) => {
+			if (folder === 'b') {
+				throw new Error('no');
+			}
+
+			return file(`${folder}/${sent.name}`);
+		});
+
+		await Promise.all([uploads.add('a', [named('1.png')]), uploads.add('b', [named('2.png'), named('3.png')])]);
+
+		expect(finished.mock.calls).toEqual([['a', [file('a/1.png')]]]);
+		expect(uploads.failed.map(({ name }) => name)).toEqual(['2.png', '3.png']);
 	});
 
 	it('sends each file to the folder it was added for', async () => {

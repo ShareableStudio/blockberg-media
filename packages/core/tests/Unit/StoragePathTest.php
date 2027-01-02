@@ -105,6 +105,27 @@ final class StoragePathTest extends TestCase
         self::assertSame($expected, StoragePath::from($path)->isWithin(StoragePath::from($folder)));
     }
 
+    public static function casePairs(): iterable
+    {
+        yield 'the same' => ['a/cat.png', 'a/cat.png', true];
+        yield 'plain letters' => ['cat.png', 'Cat.PNG', true];
+        yield 'a folder in another case' => ['Album/cat.png', 'album/cat.png', true];
+        yield 'letters with marks' => ['Ảnh/Đẹp.png', 'ảnh/đẹp.png', true];
+        yield 'other names' => ['cat.png', 'dog.png', false];
+        yield 'other marks' => ['ảnh.png', 'ánh.png', false];
+        yield 'without the marks' => ['ảnh.png', 'anh.png', false];
+        yield 'another folder' => ['a/cat.png', 'b/cat.png', false];
+        yield 'a folder and what is in it' => ['a', 'a/cat.png', false];
+        yield 'the media folder and a folder' => ['', 'a', false];
+    }
+
+    #[DataProvider('casePairs')]
+    public function testEqualsIgnoringCase(string $one, string $other, bool $expected): void
+    {
+        self::assertSame($expected, StoragePath::from($one)->equalsIgnoringCase(StoragePath::from($other)));
+        self::assertSame($expected, StoragePath::from($other)->equalsIgnoringCase(StoragePath::from($one)));
+    }
+
     public function testTryFromGivesTheSamePathWhenItIsValid(): void
     {
         self::assertSame('a/b', StoragePath::tryFrom('a/b')?->value);

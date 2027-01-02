@@ -117,7 +117,7 @@ final class ImageInfo
      *
      * @return \Generator<string, array{int, int}> name => where its data starts, and how long it is
      */
-    private static function parts(string $content, string $mime): \Generator
+    public static function parts(string $content, string $mime): \Generator
     {
         $isPng = $mime === 'image/png';
         if (!$isPng && $mime !== 'image/webp') {
